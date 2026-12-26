@@ -1,5 +1,5 @@
-/* Stillpoint: deterministic non-musical timing cues, rendered to one PCM WAV.
-   No network or external audio services required. */
+/* Stillpoint: deterministic, non-musical timing cues rendered as one PCM WAV.
+   A standard audio element is the session clock, including when the screen locks. */
 (function (root) {
   'use strict';
   const PHASES = Object.freeze([
@@ -8,77 +8,126 @@
     { key: 'exhale', title: 'Exhale', hint: 'Breathe out' },
     { key: 'rest', title: 'Rest', hint: 'Pause gently' }
   ]);
-  const PHASE_SECONDS = 4;
-  const CYCLE_SECONDS = 16;
-  const SAMPLE_RATE = 22050;
-  const TAIL_SECONDS = 1.6;
-  const VALID_MINUTES = [1, 3, 5];
-
-  function phaseAt(elapsed, duration) {
-    const t = Math.max(0, Math.min(Number(elapsed) || 0, duration));
-    if (t >= duration) return { done: true, index: -1, count: 0, scale: .77, elapsed: duration };
-    const index = Math.floor(t / PHASE_SECONDS) % PHASES.length;
-    const within = t % PHASE_SECONDS;
-    const fraction = within / PHASE_SECONDS;
-    const eased = fraction * fraction * (3 - 2 * fraction);
-    const scale = [.70 + .30 * eased, 1, 1 - .30 * eased, .70][index];
-    return { ...PHASES[index], index, count: PHASE_SECONDS - Math.floor(within), scale, elapsed: t, done: false };
+  const PRESETS = Object.freeze([
+    { id:'box', name:'Box breathing', description:'Four equal phases', times:[4,4,4,4] },
+    { id:'478', name:'4-7-8 breathing', description:'A longer hold and exhale', times:[4,7,8,0] },
+    { id:'balance', name:'Balanced breathing', description:'Equal inhale and exhale', times:[5,0,5,0] },
+    { id:'gentle', name:'Gentle breathing', description:'A slightly longer exhale', times:[4,0,6,0] }
+  ]);
+  const SAMPLE_RATE = 16000, TAIL_SECONDS = 1.6, MAX_SECONDS = 1800, MAX_CYCLES = 50;
+  const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, completion:true, tickVolume:60, bellVolume:65 });
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  function normalizeTimes(value) {
+    if (!Array.isArray(value) || value.length !== 4) throw new TypeError('Four phase durations are required.');
+    return value.map((v,i) => {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < (i===0||i===2?1:0) || n > 30) throw new RangeError('Use whole seconds, 1–30 for inhale/exhale and 0–30 for holds.');
+      return n;
+    });
+  }
+  function normalizeSound(s = {}) {
+    const result = {...DEFAULT_SOUND};
+    for (const k of ['tick','bell','phaseTones','completion']) if (typeof s[k]==='boolean') result[k]=s[k];
+    for (const k of ['tickVolume','bellVolume']) if (Number.isFinite(Number(s[k])) && s[k]!=null) result[k]=clamp(Number(s[k]),0,100);
+    return result;
+  }
+  function planSession({times,unit='minutes',minutes=5,cycles=10,countdown=true,sound={}}) {
+    const t = normalizeTimes(times);
+    let start = 0;
+    const phases = [];
+    for (let i=0;i<t.length;i++) {
+      if (t[i]) { phases.push({...PHASES[i],index:i,start,duration:t[i],end:start+t[i]}); start += t[i]; }
+    }
+    const cycleSeconds = start, maxCycles = Math.max(1,Math.min(MAX_CYCLES,Math.floor(MAX_SECONDS/cycleSeconds)));
+    // Minutes are a target; select the closest whole cycle. The displayed plan is exact.
+    // The 50-cycle limit only applies to explicitly selected cycle count, not minutes.
+    const maxMinuteCycles = Math.max(1,Math.floor(MAX_SECONDS/cycleSeconds));
+    const count = unit==='cycles'
+      ? clamp(Math.round(Number(cycles)||1),1,maxCycles)
+      : clamp(Math.round(clamp(Number(minutes)||1,1,30)*60/cycleSeconds),1,maxMinuteCycles);
+    const breathSeconds = count*cycleSeconds, prepSeconds = countdown?3:0, snd=normalizeSound(sound);
+    const tailSeconds = snd.completion && snd.bellVolume>0 ? TAIL_SECONDS : .1;
+    return {times:t,phases,cycleSeconds,cycles:count,maxCycles,breathSeconds,prepSeconds,tailSeconds,totalSeconds:prepSeconds+breathSeconds+tailSeconds,sound:snd,unit};
+  }
+  function phaseAt(elapsed, plan) {
+    const t = Math.max(0, Number(elapsed) || 0);
+    if (t < plan.prepSeconds) return {preparing:true,elapsed:0,count:Math.ceil(plan.prepSeconds-t),scale:.76,index:-1,cycle:1,phaseOrdinal:-1};
+    const active = clamp(t-plan.prepSeconds,0,plan.breathSeconds);
+    if (active >= plan.breathSeconds) return {done:true,elapsed:plan.breathSeconds,count:0,scale:.77,index:-1,cycle:plan.cycles,phaseOrdinal:-1};
+    const cycle = Math.floor(active/plan.cycleSeconds), within = active-cycle*plan.cycleSeconds;
+    const p = plan.phases.find(x=>within<x.end) || plan.phases.at(-1);
+    const position = within-p.start, fraction=position/p.duration, eased=fraction*fraction*(3-2*fraction);
+    const scale=[.70+.30*eased,1,1-.30*eased,.70][p.index];
+    const phaseOrdinal=cycle*plan.phases.length+plan.phases.indexOf(p);
+    return {...p,cycle:cycle+1,count:Math.max(1,p.duration-Math.floor(position)),scale,elapsed:active,fraction,phaseOrdinal,done:false};
   }
   function formatTime(seconds) {
-    const s = Math.max(0, Math.ceil(seconds));
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const s=Math.max(0,Math.ceil(Number(seconds)||0));
+    return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  }
+  function cueSchedule(plan) {
+    const cues=[], s=plan.sound;
+    if (s.tick && s.tickVolume>0) for(let i=0;i<plan.prepSeconds;i++) cues.push({at:i,type:'tick'});
+    for(let cycle=0;cycle<plan.cycles;cycle++) {
+      for(let p=0;p<plan.phases.length;p++) {
+        const phase=plan.phases[p], next=plan.phases[(p+1)%plan.phases.length];
+        for(let second=0;second<phase.duration;second++) {
+          const at=plan.prepSeconds+cycle*plan.cycleSeconds+phase.start+second;
+          const lastCount=second===phase.duration-1;
+          const finalPhase=cycle===plan.cycles-1 && p===plan.phases.length-1;
+          // Ring exactly when the countdown shows 1, not at the next phase's first count.
+          // A different pitch can identify the NEXT phase. No overlapping double cue.
+          if(lastCount && s.bellVolume>0 && (s.bell||s.phaseTones)) {
+            cues.push({at,type:s.phaseTones&&!finalPhase?'tone-'+next.key:'bell',phase:phase.key,next:finalPhase?null:next.key});
+          } else if(s.tick&&s.tickVolume>0) cues.push({at,type:'tick'});
+        }
+      }
+    }
+    if(s.completion&&s.bellVolume>0) cues.push({at:plan.prepSeconds+plan.breathSeconds,type:'finish'});
+    return cues;
   }
   function cueSamples(seconds, frequencies, gain, decay, rate) {
-    const samples = new Float32Array(Math.round(seconds * rate));
-    const attack = .006;
-    for (let i = 0; i < samples.length; i++) {
-      const t = i / rate;
-      const env = Math.min(1, t / attack) * Math.exp(-t / decay) * Math.min(1, (seconds - t) / .035);
-      let tone = 0;
-      for (const [f, weight] of frequencies) tone += weight * Math.sin(2 * Math.PI * f * t);
-      samples[i] = gain * env * tone;
+    const samples=new Float32Array(Math.round(seconds*rate)), attack=.006;
+    for(let i=0;i<samples.length;i++) {
+      const t=i/rate, env=Math.min(1,t/attack)*Math.exp(-t/decay)*Math.min(1,(seconds-t)/.035);
+      let tone=0;
+      for(const [f,weight] of frequencies) tone+=weight*Math.sin(2*Math.PI*f*t);
+      samples[i]=gain*env*tone;
     }
     return samples;
   }
-  function cueSchedule(duration) {
-    if (!Number.isInteger(duration) || duration < 4 || duration > 30 * 60) throw new RangeError('Session duration is out of range.');
-    const cues = [];
-    for (let sec = 0; sec < duration; sec++) {
-      if (sec % PHASE_SECONDS === 0) cues.push({ at: sec, type: 'bell' });
-      else cues.push({ at: sec, type: 'tick' });
-    }
-    cues.push({ at: duration, type: 'finish' });
-    return cues;
+  function buildSounds(sound,rate) {
+    const tg=.19*sound.tickVolume/60, bg=.28*sound.bellVolume/65;
+    const bell=f=>cueSamples(.82,[[f,.74],[f*2,.16],[f*2.996,.10]],bg,.20,rate);
+    return {
+      tick:cueSamples(.10,[[680,.65],[1040,.25],[1550,.10]],tg,.021,rate),
+      bell:bell(440),
+      'tone-inhale':bell(523.25),'tone-hold':bell(440),'tone-exhale':bell(349.23),'tone-rest':bell(293.66),
+      finish:cueSamples(1.55,[[392,.68],[784,.20],[1174,.12]],bg*.92,.42,rate)
+    };
   }
-  function renderWav(duration, rate = SAMPLE_RATE) {
-    const cues = cueSchedule(duration);
-    const totalSamples = Math.ceil((duration + TAIL_SECONDS) * rate);
-    const bytes = new ArrayBuffer(44 + 2 * totalSamples);
-    const view = new DataView(bytes);
-    const samples = new Int16Array(bytes, 44);
-    const tick = cueSamples(.10, [[680,.65],[1040,.25],[1550,.10]], .19, .021, rate);
-    const bell = cueSamples(.85, [[440,.74],[880,.16],[1318,.10]], .28, .20, rate);
-    const finish = cueSamples(1.55, [[392,.68],[784,.20],[1174,.12]], .30, .42, rate);
-    const sounds = { tick, bell, finish };
-    for (const cue of cues) {
-      const source = sounds[cue.type];
-      const offset = Math.round(cue.at * rate);
-      for (let i = 0; i < source.length && offset + i < samples.length; i++) {
-        const mixed = samples[offset + i] + Math.round(source[i] * 32767);
-        samples[offset + i] = Math.max(-32768, Math.min(32767, mixed));
+  function renderCues(cues,seconds,sound,rate=SAMPLE_RATE) {
+    const totalSamples=Math.ceil(seconds*rate), bytes=new ArrayBuffer(44+2*totalSamples);
+    const view=new DataView(bytes), samples=new Int16Array(bytes,44), sounds=buildSounds(sound,rate);
+    for(const cue of cues) {
+      const source=sounds[cue.type],offset=Math.round(cue.at*rate);
+      if(!source)continue;
+      for(let i=0;i<source.length&&offset+i<samples.length;i++) {
+        samples[offset+i]=clamp(samples[offset+i]+Math.round(source[i]*32767),-32768,32767);
       }
     }
-    function writeString(offset, string) {
-      for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
-    }
-    writeString(0, 'RIFF'); view.setUint32(4, bytes.byteLength - 8, true); writeString(8, 'WAVE');
-    writeString(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
-    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-    writeString(36, 'data'); view.setUint32(40, totalSamples * 2, true);
-    return bytes;
+    const str=(off,s)=>{for(let i=0;i<s.length;i++)view.setUint8(off+i,s.charCodeAt(i))};
+    str(0,'RIFF');view.setUint32(4,bytes.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');
+    view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);
+    view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
+    str(36,'data');view.setUint32(40,totalSamples*2,true);return bytes;
   }
-  const api = { PHASES, PHASE_SECONDS, CYCLE_SECONDS, SAMPLE_RATE, TAIL_SECONDS, VALID_MINUTES, phaseAt, formatTime, cueSchedule, renderWav };
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.StillpointEngine = api;
-})(typeof window === 'undefined' ? this : window);
+  function renderWav(plan,rate=SAMPLE_RATE) {return renderCues(cueSchedule(plan),plan.totalSeconds,plan.sound,rate);}
+  function renderPreview(kind,sound) {
+    const s=normalizeSound(sound);
+    if(kind==='tones') return renderCues([{at:0,type:'tone-inhale'},{at:1,type:'tone-hold'},{at:2,type:'tone-exhale'},{at:3,type:'tone-rest'}],4,s);
+    return renderCues([{at:0,type:kind==='tick'?'tick':kind==='finish'?'finish':'bell'}],kind==='finish'?1.6:1,s);
+  }
+  const api={PHASES,PRESETS,SAMPLE_RATE,TAIL_SECONDS,MAX_SECONDS,MAX_CYCLES,DEFAULT_SOUND,normalizeTimes,normalizeSound,planSession,phaseAt,formatTime,cueSchedule,renderWav,renderPreview};
+  if(typeof module==='object'&&module.exports)module.exports=api;else root.StillpointEngine=api;
+})(typeof window==='undefined'?this:window);

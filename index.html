@@ -1,75 +1,144 @@
 <!doctype html>
 <html lang="en" data-theme="system">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#152823">
-  <meta name="description" content="Stillpoint — a gentle, personal breathing guide.">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Stillpoint">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#152823"><meta name="description" content="Stillpoint — a gentle, personal breathing companion.">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stillpoint">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
-  <title>Stillpoint</title>
-  <script defer src="./engine.js"></script>
-  <script defer src="./app.js"></script>
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=2">
+  <title>Stillpoint</title><script defer src="./engine.js?v=2"></script><script defer src="./app.js?v=2"></script>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
-      <div class="wordmark"><span class="mark" aria-hidden="true"></span><span>Stillpoint</span></div>
-      <button class="theme-toggle" id="themeButton" type="button" aria-label="Theme: system. Tap to change" title="Change theme"><span id="themeIcon" aria-hidden="true">◐</span><span id="themeLabel">System</span></button>
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span>Stillpoint</div>
+      <button class="theme-toggle" id="themeButton" type="button" aria-label="Theme: system. Tap to change"><span id="themeIcon" aria-hidden="true">◐</span><span id="themeLabel">System</span></button>
     </header>
 
-    <section class="intro" aria-labelledby="exerciseTitle">
-      <div class="eyebrow">Breathe</div>
-      <h1 id="exerciseTitle">Box breathing</h1>
-      <p class="intro-caption">Four equal phases. A moment to slow down.</p>
+    <section class="page" id="page-breathe" data-page="breathe">
+      <div class="intro"><p class="eyebrow">Breathe</p><div class="title-row"><h1 id="exerciseTitle">Box breathing</h1><button class="text-button" id="chooseExercise" type="button">Change <span aria-hidden="true">›</span></button></div><p id="exerciseDescription" class="subtitle">Four equal phases.</p></div>
+      <div class="guide-card" id="guideCard" data-phase="ready" data-visual="orb">
+        <div class="guide-top"><span id="focusExercise">Box breathing</span><button id="focusButton" type="button" class="icon-button" aria-label="Focus view" title="Focus view">⛶</button></div>
+        <section id="stage" class="breathing-stage" aria-label="Breathing guide">
+          <div class="orbit-lines" aria-hidden="true"></div>
+          <div class="orb-space">
+            <div class="orb" aria-hidden="true"></div>
+            <div class="sloth-art" aria-hidden="true">
+              <svg viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="fur"><stop stop-color="#c5a78b"/><stop offset="1" stop-color="#91735e"/></radialGradient>
+                  <radialGradient id="face"><stop stop-color="#fff0cf"/><stop offset="1" stop-color="#dfc9a5"/></radialGradient>
+                  <radialGradient id="bellyGlow"><stop stop-color="var(--phase-color)"/><stop offset="1" stop-color="var(--phase-color)" stop-opacity=".10"/></radialGradient>
+                </defs>
+                <ellipse cx="130" cy="228" rx="79" ry="14" fill="#172622" opacity=".23"/>
+                <path d="M92 135C51 132 36 171 49 199c5 10 15 12 25 4l18-27M168 135c41-3 56 36 43 64-5 10-15 12-25 4l-18-27" fill="#a28670" stroke="#866953" stroke-width="3" stroke-linecap="round"/>
+                <ellipse cx="130" cy="170" rx="66" ry="61" fill="url(#fur)" stroke="#8e735f" stroke-width="3"/>
+                <ellipse cx="130" cy="177" rx="45" ry="40" fill="#e0c6a2"/>
+                <circle class="sloth-belly" cx="130" cy="177" r="35" fill="url(#bellyGlow)"/>
+                <ellipse cx="85" cy="222" rx="23" ry="13" fill="#a58a73"/><ellipse cx="175" cy="222" rx="23" ry="13" fill="#a58a73"/>
+                <path d="M67 221l-6 7m12-5-4 8m118-10 6 7m-12-5 4 8" stroke="#efdfc8" stroke-width="3" stroke-linecap="round"/>
+                <ellipse cx="130" cy="79" rx="79" ry="68" fill="url(#fur)" stroke="#937761" stroke-width="3"/>
+                <path d="M62 78c0-21 17-42 45-45 12-1 20 4 23 9 4-5 12-10 24-9 27 3 44 24 44 45 0 34-30 54-68 54S62 112 62 78z" fill="url(#face)"/>
+                <ellipse cx="96" cy="79" rx="26" ry="16" transform="rotate(-23 96 79)" fill="#89715e"/>
+                <ellipse cx="164" cy="79" rx="26" ry="16" transform="rotate(23 164 79)" fill="#89715e"/>
+                <path d="M84 78q12 12 24 0m44 0q12 12 24 0" fill="none" stroke="#3d3028" stroke-width="4" stroke-linecap="round"/>
+                <ellipse cx="130" cy="94" rx="10" ry="6" fill="#544031"/>
+                <path d="M113 105q17 13 34 0" fill="none" stroke="#544031" stroke-width="3" stroke-linecap="round"/>
+                <path d="M118 17q-5-8-15-9m26 8q2-9 9-12" stroke="#a4876c" stroke-width="4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="audio-symbol" aria-hidden="true">♫</div>
+            <div class="orb-label"><span id="phaseName" class="phase-name" aria-live="polite">Ready</span><span id="phaseCount" class="phase-count">4</span><span id="phaseHint" class="phase-hint">Breathe comfortably</span></div>
+          </div>
+          <div id="phaseStrip" class="phase-strip" aria-label="Breathing phases"></div>
+        </section>
+        <section class="session-controls" aria-label="Session controls">
+          <div class="progress-meta"><span id="sessionStatus">Ready to begin</span><strong id="timeRemaining">5:00</strong></div>
+          <div class="progress-track" id="progressBar" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressFill"></div></div>
+          <div class="play-row"><button class="primary" id="primaryButton" type="button"><span id="primaryIcon" aria-hidden="true">▶</span><span id="primaryLabel">Start session</span></button><button class="stop" id="stopButton" type="button" disabled aria-label="Stop and reset session"><span aria-hidden="true">■</span> Stop</button></div>
+          <p id="sessionNotice" class="session-notice" role="status">Follow the light or close your eyes and listen.</p>
+        </section>
+      </div>
+      <section class="panel setup-panel" aria-label="Session length">
+        <div class="settings-heading"><h2>Session length</h2><span id="plannedLength" class="small-muted"></span></div>
+        <div class="segmented" role="group" aria-label="Session timing"><button type="button" data-unit="minutes" aria-pressed="true">Minutes</button><button type="button" data-unit="cycles" aria-pressed="false">Cycles</button></div>
+        <div class="duration-picker" id="quickDurations" role="group" aria-label="Quick duration options"></div>
+        <div class="number-stepper"><button id="lengthMinus" type="button" aria-label="Decrease session length">−</button><label class="number-value"><input id="lengthInput" type="number" inputmode="numeric" min="1" max="30" aria-label="Session length"><span id="unitLabel">minutes</span></label><button id="lengthPlus" type="button" aria-label="Increase session length">+</button></div>
+        <p id="planDetails" class="small-muted plan-details"></p>
+        <div class="settings-summary"><button id="openVisualSettings" class="summary-button" type="button"><span aria-hidden="true">◉</span><span id="visualSummary">Breathing orb</span><span aria-hidden="true">›</span></button><button id="openSoundSettings" class="summary-button" type="button"><span aria-hidden="true">♫</span><span id="soundSummary">Tick + bell</span><span aria-hidden="true">›</span></button></div>
+      </section>
+      <p class="quiet-note">Breathe at a comfortable pace. Pause or stop whenever you need.</p>
     </section>
 
-    <section class="breathing-stage" id="stage" data-phase="ready" aria-label="Breathing guide">
-      <div class="orbit-lines" aria-hidden="true"></div>
-      <div class="orb-space">
-        <div class="orb" id="orb" aria-hidden="true"></div>
-        <div class="orb-label">
-          <span id="phaseName" class="phase-name" aria-live="polite">Ready</span>
-          <span id="phaseCount" class="phase-count">4</span>
-          <span id="phaseHint" class="phase-hint">Breathe comfortably</span>
+    <section class="page" id="page-exercises" data-page="exercises" hidden>
+      <div class="intro"><p class="eyebrow">Your practice</p><div class="title-row"><h1>Exercises</h1><button id="newExercise" class="small-primary" type="button">+ Create</button></div><p class="subtitle">Choose a rhythm or make your own.</p></div>
+      <div class="segmented filter-tabs" role="group" aria-label="Filter exercises"><button data-filter="all" aria-pressed="true">All</button><button data-filter="favorites" aria-pressed="false">Favorites</button><button data-filter="custom" aria-pressed="false">Custom</button></div>
+      <div id="exerciseList" class="exercise-list"></div>
+    </section>
+
+    <section class="page" id="page-history" data-page="history" hidden>
+      <div class="intro"><p class="eyebrow">Your practice</p><h1>History</h1><p class="subtitle">A quiet record of time spent breathing.</p></div>
+      <section class="panel stats-panel"><h2>This week</h2><div class="stats-grid"><div><strong id="statSessions">0</strong><span>Sessions</span></div><div><strong id="statMinutes">0</strong><span>Minutes</span></div><div><strong id="statDays">0</strong><span>Days</span></div></div><p id="allTime" class="small-muted"></p></section>
+      <div class="section-heading"><h2>Recent sessions</h2><button id="clearHistory" type="button" class="text-button subtle">Clear</button></div><div id="historyList" class="history-list"></div>
+      <p class="quiet-note">Completed sessions are stored only on this device.</p>
+    </section>
+
+    <section class="page" id="page-settings" data-page="settings" hidden>
+      <div class="intro"><p class="eyebrow">Make it yours</p><h1>Settings</h1><p class="subtitle">Set the atmosphere for your next session.</p></div>
+      <p id="settingsActiveNote" class="small-muted" hidden>Audio changes apply to your next session.</p>
+      <section class="panel settings-panel" id="appearanceSettings"><h2>Appearance</h2>
+        <label class="field-label" for="themeSelect">Theme</label><select id="themeSelect"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        <p class="field-label">Visual guide</p><div class="visual-options" id="visualOptions" role="group" aria-label="Visual guide">
+          <button type="button" data-visual="orb" aria-pressed="true"><span class="visual-preview orb-preview"></span><span>Orb</span></button>
+          <button type="button" data-visual="ambient" aria-pressed="false"><span class="visual-preview ambient-preview"></span><span>Light</span></button>
+          <button type="button" data-visual="sloth" aria-pressed="false"><span class="visual-preview sloth-preview" aria-hidden="true">🦥</span><span>Sloth</span></button>
+          <button type="button" data-visual="audio" aria-pressed="false"><span class="visual-preview audio-preview" aria-hidden="true">♫</span><span>Audio only</span></button>
         </div>
-      </div>
-      <div class="phase-strip" aria-label="Four phases of four seconds each">
-        <div class="phase-tile" data-index="0"><span class="phase-line"></span><span>Inhale</span><small>4s</small></div>
-        <div class="phase-tile" data-index="1"><span class="phase-line"></span><span>Hold</span><small>4s</small></div>
-        <div class="phase-tile" data-index="2"><span class="phase-line"></span><span>Exhale</span><small>4s</small></div>
-        <div class="phase-tile" data-index="3"><span class="phase-line"></span><span>Rest</span><small>4s</small></div>
-      </div>
+        <label class="slider-label" for="brightness"><span>Glow brightness</span><output id="brightnessValue">75%</output></label><input id="brightness" type="range" min="20" max="100" step="5" value="75">
+        <div class="color-row"><label>Inhale<input type="color" id="colorInhale" aria-label="Inhale color"></label><label>Hold / rest<input type="color" id="colorHold" aria-label="Hold and rest color"></label><label>Exhale<input type="color" id="colorExhale" aria-label="Exhale color"></label><button id="resetColors" type="button" class="text-button">Reset</button></div>
+        <label class="toggle-row"><span><strong>Show countdown</strong><small>Seconds remaining in each phase</small></span><input id="showCountdown" type="checkbox" role="switch"></label>
+        <label class="toggle-row"><span><strong>Show phase labels</strong><small>Inhale, hold, exhale and rest</small></span><input id="showLabels" type="checkbox" role="switch"></label>
+      </section>
+      <section class="panel settings-panel" id="soundSettings"><h2>Sound</h2>
+        <div class="sound-option"><label class="toggle-row"><span><strong>Metronome</strong><small>One soft tick each count</small></span><input id="soundTick" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="tick">▶ Preview</button></div>
+        <label class="slider-label" for="tickVolume"><span>Metronome volume</span><output id="tickVolumeValue"></output></label><input id="tickVolume" type="range" min="0" max="100" step="5">
+        <div class="sound-option"><label class="toggle-row"><span><strong>Transition bell</strong><small>Sounds on the final count before each change</small></span><input id="soundBell" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="bell">▶ Preview</button></div>
+        <div class="sound-option"><label class="toggle-row"><span><strong>Distinct phase tones</strong><small>Different pitch for the upcoming phase</small></span><input id="soundTones" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="tones">▶ Preview</button></div>
+        <div class="sound-option"><label class="toggle-row"><span><strong>Completion chime</strong><small>A gentle tone at the end</small></span><input id="soundCompletion" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="finish">▶ Preview</button></div>
+        <label class="slider-label" for="bellVolume"><span>Bell and tone volume</span><output id="bellVolumeValue"></output></label><input id="bellVolume" type="range" min="0" max="100" step="5">
+        <p id="soundNotice" class="small-muted">Distinct tones replace the standard transition bell, without playing two sounds at once.</p>
+      </section>
+      <section class="panel settings-panel"><h2>Session</h2>
+        <label class="toggle-row"><span><strong>Three-second preparation</strong><small>Get comfortable before the first breath</small></span><input id="prepCountdown" type="checkbox" role="switch"></label>
+        <label class="toggle-row"><span><strong>Keep screen awake</strong><small id="wakeNote">For use with the visual guide</small></span><input id="keepAwake" type="checkbox" role="switch"></label>
+        <label class="toggle-row"><span><strong>Vibration cues</strong><small id="hapticNote">A gentle pulse on the final count, when supported</small></span><input id="haptics" type="checkbox" role="switch"></label>
+      </section>
+      <details class="panel help-panel"><summary>Installation &amp; playback</summary><p>Open Stillpoint in Safari and choose Share → Add to Home Screen. An audio track is created locally for each session so sound cues stay in time even if the screen locks. Screen wake lock, vibration, and offline availability depend on your browser.</p><p>All settings, custom exercises and history are stored on this device. No account, server or analytics are required. Browser data removal can erase them.</p></details>
     </section>
-
-    <section class="session-controls" aria-label="Session controls">
-      <div class="progress-meta"><span id="sessionStatus">Ready to begin</span><strong id="timeRemaining">5:00</strong></div>
-      <div class="progress-track" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar"><div id="progressFill"></div></div>
-      <div class="play-row">
-        <button class="primary" id="primaryButton" type="button"><span id="primaryIcon" aria-hidden="true">▶</span><span id="primaryLabel">Start session</span></button>
-        <button class="stop" id="stopButton" type="button" disabled aria-label="Stop and reset session"><span aria-hidden="true">■</span> Stop</button>
-      </div>
-      <p id="sessionNotice" class="session-notice" role="status">When you're ready, start and follow the light or sound.</p>
-    </section>
-
-    <section class="setup-panel" aria-label="Session settings">
-      <div class="settings-heading"><h2>Session length</h2><span>Minutes</span></div>
-      <div class="duration-picker" role="group" aria-label="Choose session length">
-        <button type="button" data-minutes="1" aria-pressed="false">1 <small>min</small></button>
-        <button type="button" data-minutes="3" aria-pressed="false">3 <small>min</small></button>
-        <button type="button" data-minutes="5" aria-pressed="true">5 <small>min</small></button>
-      </div>
-      <div class="sound-summary"><div class="sound-icon" aria-hidden="true">♫</div><div><strong>Soft tick + gentle bell</strong><p>Audio continues as a single session track.</p></div></div>
-      <label class="toggle-row" for="keepAwake"><span><strong>Keep screen awake</strong><small>For sessions using the visual guide.</small></span><input type="checkbox" id="keepAwake" role="switch"></label>
-    </section>
-    <details class="test-note"><summary>iPhone lock-screen test</summary><p>Start a one-minute session, then lock your phone. Listen for a tick each second and a bell when the phase changes. Unlock your phone and check that the orb is still in sync. If audio stops, resume in Stillpoint and report what happened.</p><p>To install: open in Safari, use Share → Add to Home Screen. Background audio and screen wake behavior depend on your iOS version.</p></details>
-    <footer>Stillpoint <span>·</span> Prototype 01 <span>·</span> Take breaks whenever you need.</footer>
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" data-tab="breathe" aria-current="page"><span aria-hidden="true">◉</span>Breathe</button>
+      <button type="button" data-tab="exercises"><span aria-hidden="true">▤</span>Exercises</button>
+      <button type="button" data-tab="history"><span aria-hidden="true">◷</span>History</button>
+      <button type="button" data-tab="settings"><span aria-hidden="true">⚙</span>Settings</button>
+    </nav>
     <audio id="sessionAudio" preload="auto" playsinline></audio>
+    <audio id="previewAudio" preload="none" playsinline></audio>
   </main>
+  <dialog id="exerciseDialog" aria-labelledby="dialogTitle">
+    <form id="exerciseForm" method="dialog">
+      <div class="dialog-head"><h2 id="dialogTitle">Create exercise</h2><button type="button" class="icon-button" id="closeDialog" aria-label="Close">×</button></div>
+      <label class="field-label" for="customName">Exercise name</label><input id="customName" type="text" maxlength="50" required placeholder="My breathing exercise">
+      <p class="small-muted">Set each phase in seconds. Set a hold or rest to 0 to skip it.</p>
+      <div class="custom-fields">
+        <label><span><i class="phase-dot inhale"></i>Inhale</span><input type="number" id="customInhale" min="1" max="30" step="1" required inputmode="numeric"><small>sec</small></label>
+        <label><span><i class="phase-dot hold"></i>Hold after inhale</span><input type="number" id="customHold" min="0" max="30" step="1" required inputmode="numeric"><small>sec</small></label>
+        <label><span><i class="phase-dot exhale"></i>Exhale</span><input type="number" id="customExhale" min="1" max="30" step="1" required inputmode="numeric"><small>sec</small></label>
+        <label><span><i class="phase-dot hold"></i>Rest after exhale</span><input type="number" id="customRest" min="0" max="30" step="1" required inputmode="numeric"><small>sec</small></label>
+      </div>
+      <div id="customCycle" class="small-muted"></div><p id="formError" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary-button" id="cancelExercise">Cancel</button><button class="primary" type="submit">Save exercise</button></div>
+    </form>
+  </dialog>
 </body>
 </html>
