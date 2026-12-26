@@ -2,25 +2,25 @@
 
 An iPhone-first, installable breathing companion, hosted at [Stillpoint](https://barnettcb.github.io/stillpoint/). No login, subscriptions, backend, or analytics required.
 
-## Version 0.3 — timing and light refinements
+## Version 0.4 — warmer bell sounds
 
 - **Exercises:** box, 4-7-8, balanced and gentle breathing; name, create, edit, duplicate, delete and favorite custom exercises. Inhale/exhale 1–30 seconds; holds/rest 0–30 seconds.
 - **Sessions:** choose a target of 1–30 minutes or an exact number of cycles. Time-based sessions use the closest complete breathing cycle, so the actual scheduled duration is shown before starting. The session is limited to 30 minutes, excluding preparation and the end chime. A cycle-count session supports up to 50 cycles within that limit.
 - **Visual guide:** expanding orb, full-screen ambient light, an original animated sloth companion, or audio-only mode. Light/dark/system theme, focus view, configurable phase colors, brightness, and optional labels/countdown. Brightness follows audio time: smoothly brightens during inhale, stays bright during the hold, dims during exhale, and remains dim during rest.
-- **Sound:** independent metronome, transition bell, distinct phase pitches, start chime and completion chime; separate tick and bell volumes and audio previews. The transition bell plays **on the last count (1) of the current phase**, replacing the regular tick. Distinct tones indicate the phase that comes next. The start chime replaces the first regular tick immediately after optional preparation.
+- **Sound:** independent metronome, transition bell, distinct phase pitches, start chime and completion chime; separate tick and bell volumes and audio previews. The bell cues now reuse a generated acoustic-style struck-bell sample, edited for complex resonance and gentle damping, instead of additive sine-wave tones. Phase pitches and start/end cues retain their distinct character. The transition bell plays **on the last count (1) of the current phase**, replacing the regular tick. Distinct tones indicate the phase that comes next. The start chime replaces the first regular tick immediately after optional preparation.
 - **Playback:** start, pause, resume and stop; optional 3-second preparation; screen wake lock and vibration cues when supported.
 - **History:** completed sessions and weekly/all-time summaries stored on-device, with a clear-history option. Preferences, favorites and custom exercises are also local.
 - **PWA:** Home Screen icon, HTTPS and offline asset cache. No network required for audio generation.
 
 ## Audio and locked-screen behavior
 
-Stillpoint generates a complete mono PCM WAV for each session locally, then plays it through a standard HTML audio element. The visual guide uses the element's actual playback position, not an independent countdown. The owner verified uninterrupted locked-screen playback on an iPhone with v0.1 and v0.2. Version 0.3 uses the same approach and should be tested again on the actual device, including custom timings and combinations of sounds.
+Stillpoint generates a complete mono PCM WAV for each session locally, then plays it through a standard HTML audio element. The visual guide uses the element's actual playback position, not an independent countdown. The owner verified uninterrupted locked-screen playback on an iPhone with v0.1 and v0.2. The owner also verified v0.3. Version 0.4 uses the same approach and should be tested again on the actual device, including custom timings and combinations of sounds.
 
 Vibration is only offered if the browser exposes the Vibration API. Haptic cues are best-effort while visible; they are not promised under a screen lock. Screen wake lock is also browser-dependent.
 
 ## Install or update on iPhone
 
-Open the published URL in Safari and use Share → Add to Home Screen (Open as Web App if offered). Existing installations should receive the update online. If the old screen remains, close the app and reopen while connected; then open/reload the URL in Safari. The v0.3 service worker uses versioned assets to avoid stale v0.1 JavaScript. Do not clear site data unless necessary: it can erase locally saved preferences, custom exercises and history.
+Open the published URL in Safari and use Share → Add to Home Screen (Open as Web App if offered). Existing installations should receive the update online. If the old screen remains, close the app and reopen while connected; then open/reload the URL in Safari. The v0.4 service worker includes the embedded bell sample and uses versioned assets to avoid stale JavaScript. Do not clear site data unless necessary: it can erase locally saved preferences, custom exercises and history.
 
 ## Running locally
 

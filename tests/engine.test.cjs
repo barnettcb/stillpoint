@@ -118,3 +118,32 @@ test('light uses full custom phase duration and does not jump at omitted holds',
  assert.equal(b(10),.2);
  assert.equal(b(13),1);
 });
+
+test('sample-based bell previews start promptly, decay gently, and do not clip',()=>{
+  const sample=require('../bell-sample.js');
+  assert.equal(sample.sampleRate,16000);
+  assert.equal(Buffer.from(sample.pcmBase64,'base64').length,64000);
+  for(const kind of ['bell','start','finish']){
+    const wav=Buffer.from(E.renderPreview(kind,{...E.DEFAULT_SOUND,bellVolume:100}));
+    const pcm=Array.from({length:(wav.length-44)/2},(_,i)=>wav.readInt16LE(44+2*i));
+    const peak=xs=>xs.reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+    assert.ok(peak(pcm.slice(0,320))>200,'strike starts on cue');
+    assert.ok(peak(pcm)>2000&&peak(pcm)<32767,'audible with headroom');
+    assert.ok(peak(pcm.slice(-800))<50,'quiet tail');
+    assert.equal(pcm.at(-1),0);
+  }
+  const preview=kind=>Buffer.from(E.renderPreview(kind,E.DEFAULT_SOUND));
+  assert.notDeepEqual(preview('start'),preview('bell'));
+  assert.notDeepEqual(preview('finish').subarray(44,32044),preview('bell').subarray(44,32044));
+  assert.ok(Buffer.from(E.renderPreview('bell',{bellVolume:0})).subarray(44).every(x=>x===0));
+});
+
+test('bell onset in session PCM follows the exact cue schedule',()=>{
+  const plan=box({countdown:true,sound:{tick:false,start:true,bell:true,completion:true}});
+  const pcm=Buffer.from(E.renderWav(plan));
+  const window=(at,len)=>pcm.subarray(44+Math.round(at*E.SAMPLE_RATE)*2,44+Math.round((at+len)*E.SAMPLE_RATE)*2);
+  for(const cue of E.cueSchedule(plan)){
+    assert.ok(window(cue.at,.02).some(x=>x!==0));
+    assert.ok(window(cue.at-.019,.018).every(x=>x===0),'silent immediately before each isolated cue');
+  }
+});

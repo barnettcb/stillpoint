@@ -14,6 +14,7 @@
     { id:'balance', name:'Balanced breathing', description:'Equal inhale and exhale', times:[5,0,5,0] },
     { id:'gentle', name:'Gentle breathing', description:'A slightly longer exhale', times:[4,0,6,0] }
   ]);
+  const BELL_SAMPLE = typeof module==='object'&&module.exports ? require('./bell-sample.js') : root.StillpointBellSample;
   const SAMPLE_RATE = 16000, TAIL_SECONDS = 1.6, MAX_SECONDS = 1800, MAX_CYCLES = 50;
   const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, start:true, completion:true, tickVolume:60, bellVolume:65 });
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -104,15 +105,38 @@
     }
     return samples;
   }
+  // Decode a single embedded acoustic-style bell sample, not a bank of oscillators.
+  // Pitch and damping variations reuse the same timbre for distinct phase cues.
+  function decodeBell() {
+    const bytes=atob(BELL_SAMPLE.pcmBase64), view=new DataView(new ArrayBuffer(bytes.length));
+    for(let i=0;i<bytes.length;i++)view.setUint8(i,bytes.charCodeAt(i));
+    const samples=new Float32Array(bytes.length/2);
+    for(let i=0;i<samples.length;i++)samples[i]=view.getInt16(i*2,true)/32768;
+    return samples;
+  }
+  const bellSource=decodeBell();
+  function sampledBell(seconds,pitch,gain,rate,release) {
+    const out=new Float32Array(Math.round(seconds*rate));
+    for(let i=0;i<out.length;i++) {
+      const t=i/rate, pos=t*BELL_SAMPLE.sampleRate*pitch;
+      const j=Math.floor(pos), fraction=pos-j;
+      if(j+1>=bellSource.length)break;
+      const source=bellSource[j]*(1-fraction)+bellSource[j+1]*fraction;
+      // A short, smooth release keeps the next metronome count easy to hear.
+      const fade=clamp((seconds-t)/release,0,1);
+      out[i]=source*gain*fade*fade;
+    }
+    return out;
+  }
   function buildSounds(sound,rate) {
     const tg=.19*sound.tickVolume/60, bg=.28*sound.bellVolume/65;
-    const bell=f=>cueSamples(.82,[[f,.74],[f*2,.16],[f*2.996,.10]],bg,.20,rate);
+    const bell=pitch=>sampledBell(.98,pitch,bg,rate,.40);
     return {
       tick:cueSamples(.10,[[680,.65],[1040,.25],[1550,.10]],tg,.021,rate),
-      bell:bell(440),
-      start:cueSamples(.96,[[493.88,.68],[987.76,.20],[1481.64,.12]],bg*.92,.26,rate),
-      'tone-inhale':bell(523.25),'tone-hold':bell(440),'tone-exhale':bell(349.23),'tone-rest':bell(293.66),
-      finish:cueSamples(1.55,[[392,.68],[784,.20],[1174,.12]],bg*.92,.42,rate)
+      bell:bell(1),
+      start:sampledBell(.98,1.12,bg*.94,rate,.38),
+      'tone-inhale':bell(1.20),'tone-hold':bell(1),'tone-exhale':bell(.85),'tone-rest':bell(.72),
+      finish:sampledBell(1.55,.88,bg*.94,rate,.48)
     };
   }
   function renderCues(cues,seconds,sound,rate=SAMPLE_RATE) {
