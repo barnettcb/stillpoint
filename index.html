@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#152823">
+  <meta name="description" content="Stillpoint — a gentle, personal breathing guide.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Stillpoint">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Stillpoint</title>
+  <script defer src="./engine.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span><span>Stillpoint</span></div>
+      <button class="theme-toggle" id="themeButton" type="button" aria-label="Theme: system. Tap to change" title="Change theme"><span id="themeIcon" aria-hidden="true">◐</span><span id="themeLabel">System</span></button>
+    </header>
+
+    <section class="intro" aria-labelledby="exerciseTitle">
+      <div class="eyebrow">Breathe</div>
+      <h1 id="exerciseTitle">Box breathing</h1>
+      <p class="intro-caption">Four equal phases. A moment to slow down.</p>
+    </section>
+
+    <section class="breathing-stage" id="stage" data-phase="ready" aria-label="Breathing guide">
+      <div class="orbit-lines" aria-hidden="true"></div>
+      <div class="orb-space">
+        <div class="orb" id="orb" aria-hidden="true"></div>
+        <div class="orb-label">
+          <span id="phaseName" class="phase-name" aria-live="polite">Ready</span>
+          <span id="phaseCount" class="phase-count">4</span>
+          <span id="phaseHint" class="phase-hint">Breathe comfortably</span>
+        </div>
+      </div>
+      <div class="phase-strip" aria-label="Four phases of four seconds each">
+        <div class="phase-tile" data-index="0"><span class="phase-line"></span><span>Inhale</span><small>4s</small></div>
+        <div class="phase-tile" data-index="1"><span class="phase-line"></span><span>Hold</span><small>4s</small></div>
+        <div class="phase-tile" data-index="2"><span class="phase-line"></span><span>Exhale</span><small>4s</small></div>
+        <div class="phase-tile" data-index="3"><span class="phase-line"></span><span>Rest</span><small>4s</small></div>
+      </div>
+    </section>
+
+    <section class="session-controls" aria-label="Session controls">
+      <div class="progress-meta"><span id="sessionStatus">Ready to begin</span><strong id="timeRemaining">5:00</strong></div>
+      <div class="progress-track" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar"><div id="progressFill"></div></div>
+      <div class="play-row">
+        <button class="primary" id="primaryButton" type="button"><span id="primaryIcon" aria-hidden="true">▶</span><span id="primaryLabel">Start session</span></button>
+        <button class="stop" id="stopButton" type="button" disabled aria-label="Stop and reset session"><span aria-hidden="true">■</span> Stop</button>
+      </div>
+      <p id="sessionNotice" class="session-notice" role="status">When you're ready, start and follow the light or sound.</p>
+    </section>
+
+    <section class="setup-panel" aria-label="Session settings">
+      <div class="settings-heading"><h2>Session length</h2><span>Minutes</span></div>
+      <div class="duration-picker" role="group" aria-label="Choose session length">
+        <button type="button" data-minutes="1" aria-pressed="false">1 <small>min</small></button>
+        <button type="button" data-minutes="3" aria-pressed="false">3 <small>min</small></button>
+        <button type="button" data-minutes="5" aria-pressed="true">5 <small>min</small></button>
+      </div>
+      <div class="sound-summary"><div class="sound-icon" aria-hidden="true">♫</div><div><strong>Soft tick + gentle bell</strong><p>Audio continues as a single session track.</p></div></div>
+      <label class="toggle-row" for="keepAwake"><span><strong>Keep screen awake</strong><small>For sessions using the visual guide.</small></span><input type="checkbox" id="keepAwake" role="switch"></label>
+    </section>
+    <details class="test-note"><summary>iPhone lock-screen test</summary><p>Start a one-minute session, then lock your phone. Listen for a tick each second and a bell when the phase changes. Unlock your phone and check that the orb is still in sync. If audio stops, resume in Stillpoint and report what happened.</p><p>To install: open in Safari, use Share → Add to Home Screen. Background audio and screen wake behavior depend on your iOS version.</p></details>
+    <footer>Stillpoint <span>·</span> Prototype 01 <span>·</span> Take breaks whenever you need.</footer>
+    <audio id="sessionAudio" preload="auto" playsinline></audio>
+  </main>
+</body>
+</html>
