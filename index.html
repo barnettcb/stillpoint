@@ -6,8 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stillpoint">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=2">
-  <title>Stillpoint</title><script defer src="./engine.js?v=2"></script><script defer src="./app.js?v=2"></script>
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=3">
+  <title>Stillpoint</title><script defer src="./engine.js?v=3"></script><script defer src="./app.js?v=3"></script>
 </head>
 <body>
   <main class="shell">
@@ -105,6 +105,7 @@
         <label class="slider-label" for="tickVolume"><span>Metronome volume</span><output id="tickVolumeValue"></output></label><input id="tickVolume" type="range" min="0" max="100" step="5">
         <div class="sound-option"><label class="toggle-row"><span><strong>Transition bell</strong><small>Sounds on the final count before each change</small></span><input id="soundBell" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="bell">▶ Preview</button></div>
         <div class="sound-option"><label class="toggle-row"><span><strong>Distinct phase tones</strong><small>Different pitch for the upcoming phase</small></span><input id="soundTones" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="tones">▶ Preview</button></div>
+        <div class="sound-option"><label class="toggle-row"><span><strong>Start chime</strong><small>Marks the first inhale, after preparation</small></span><input id="soundStart" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="start">▶ Preview</button></div>
         <div class="sound-option"><label class="toggle-row"><span><strong>Completion chime</strong><small>A gentle tone at the end</small></span><input id="soundCompletion" type="checkbox" role="switch"></label><button type="button" class="preview-button" data-preview="finish">▶ Preview</button></div>
         <label class="slider-label" for="bellVolume"><span>Bell and tone volume</span><output id="bellVolumeValue"></output></label><input id="bellVolume" type="range" min="0" max="100" step="5">
         <p id="soundNotice" class="small-muted">Distinct tones replace the standard transition bell, without playing two sounds at once.</p>

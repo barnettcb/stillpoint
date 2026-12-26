@@ -15,7 +15,7 @@
     { id:'gentle', name:'Gentle breathing', description:'A slightly longer exhale', times:[4,0,6,0] }
   ]);
   const SAMPLE_RATE = 16000, TAIL_SECONDS = 1.6, MAX_SECONDS = 1800, MAX_CYCLES = 50;
-  const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, completion:true, tickVolume:60, bellVolume:65 });
+  const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, start:true, completion:true, tickVolume:60, bellVolume:65 });
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   function normalizeTimes(value) {
     if (!Array.isArray(value) || value.length !== 4) throw new TypeError('Four phase durations are required.');
@@ -27,7 +27,9 @@
   }
   function normalizeSound(s = {}) {
     const result = {...DEFAULT_SOUND};
-    for (const k of ['tick','bell','phaseTones','completion']) if (typeof s[k]==='boolean') result[k]=s[k];
+    for (const k of ['tick','bell','phaseTones','start','completion']) if (typeof s[k]==='boolean') result[k]=s[k];
+    // A previously fully muted v0.2 configuration stays silent after upgrading.
+    if(typeof s.start!=='boolean'&&s.tick===false&&s.bell===false&&s.phaseTones!==true&&s.completion===false)result.start=false;
     for (const k of ['tickVolume','bellVolume']) if (Number.isFinite(Number(s[k])) && s[k]!=null) result[k]=clamp(Number(s[k]),0,100);
     return result;
   }
@@ -51,15 +53,17 @@
   }
   function phaseAt(elapsed, plan) {
     const t = Math.max(0, Number(elapsed) || 0);
-    if (t < plan.prepSeconds) return {preparing:true,elapsed:0,count:Math.ceil(plan.prepSeconds-t),scale:.76,index:-1,cycle:1,phaseOrdinal:-1};
+    if (t < plan.prepSeconds) return {preparing:true,elapsed:0,count:Math.ceil(plan.prepSeconds-t),scale:.76,lightLevel:.20,index:-1,cycle:1,phaseOrdinal:-1};
     const active = clamp(t-plan.prepSeconds,0,plan.breathSeconds);
-    if (active >= plan.breathSeconds) return {done:true,elapsed:plan.breathSeconds,count:0,scale:.77,index:-1,cycle:plan.cycles,phaseOrdinal:-1};
+    if (active >= plan.breathSeconds) return {done:true,elapsed:plan.breathSeconds,count:0,scale:.77,lightLevel:.20,index:-1,cycle:plan.cycles,phaseOrdinal:-1};
     const cycle = Math.floor(active/plan.cycleSeconds), within = active-cycle*plan.cycleSeconds;
     const p = plan.phases.find(x=>within<x.end) || plan.phases.at(-1);
     const position = within-p.start, fraction=position/p.duration, eased=fraction*fraction*(3-2*fraction);
     const scale=[.70+.30*eased,1,1-.30*eased,.70][p.index];
+    // Linear brightness follows the audio clock: low → full, full hold, full → low, low rest.
+    const lightLevel=[.20+.80*fraction,1,1-.80*fraction,.20][p.index];
     const phaseOrdinal=cycle*plan.phases.length+plan.phases.indexOf(p);
-    return {...p,cycle:cycle+1,count:Math.max(1,p.duration-Math.floor(position)),scale,elapsed:active,fraction,phaseOrdinal,done:false};
+    return {...p,cycle:cycle+1,count:Math.max(1,p.duration-Math.floor(position)),scale,lightLevel,elapsed:active,fraction,phaseOrdinal,done:false};
   }
   function formatTime(seconds) {
     const s=Math.max(0,Math.ceil(Number(seconds)||0));
@@ -74,10 +78,14 @@
         for(let second=0;second<phase.duration;second++) {
           const at=plan.prepSeconds+cycle*plan.cycleSeconds+phase.start+second;
           const lastCount=second===phase.duration-1;
+          const firstCount=cycle===0&&p===0&&second===0;
           const finalPhase=cycle===plan.cycles-1 && p===plan.phases.length-1;
           // Ring exactly when the countdown shows 1, not at the next phase's first count.
           // A different pitch can identify the NEXT phase. No overlapping double cue.
-          if(lastCount && s.bellVolume>0 && (s.bell||s.phaseTones)) {
+          if(firstCount&&s.start&&s.bellVolume>0) {
+            // One dedicated chime marks the first inhale, after optional preparation.
+            cues.push({at,type:'start'});
+          } else if(lastCount && s.bellVolume>0 && (s.bell||s.phaseTones)) {
             cues.push({at,type:s.phaseTones&&!finalPhase?'tone-'+next.key:'bell',phase:phase.key,next:finalPhase?null:next.key});
           } else if(s.tick&&s.tickVolume>0) cues.push({at,type:'tick'});
         }
@@ -102,6 +110,7 @@
     return {
       tick:cueSamples(.10,[[680,.65],[1040,.25],[1550,.10]],tg,.021,rate),
       bell:bell(440),
+      start:cueSamples(.96,[[493.88,.68],[987.76,.20],[1481.64,.12]],bg*.92,.26,rate),
       'tone-inhale':bell(523.25),'tone-hold':bell(440),'tone-exhale':bell(349.23),'tone-rest':bell(293.66),
       finish:cueSamples(1.55,[[392,.68],[784,.20],[1174,.12]],bg*.92,.42,rate)
     };
@@ -126,7 +135,7 @@
   function renderPreview(kind,sound) {
     const s=normalizeSound(sound);
     if(kind==='tones') return renderCues([{at:0,type:'tone-inhale'},{at:1,type:'tone-hold'},{at:2,type:'tone-exhale'},{at:3,type:'tone-rest'}],4,s);
-    return renderCues([{at:0,type:kind==='tick'?'tick':kind==='finish'?'finish':'bell'}],kind==='finish'?1.6:1,s);
+    return renderCues([{at:0,type:kind==='tick'?'tick':kind==='start'?'start':kind==='finish'?'finish':'bell'}],kind==='finish'?1.6:1,s);
   }
   const api={PHASES,PRESETS,SAMPLE_RATE,TAIL_SECONDS,MAX_SECONDS,MAX_CYCLES,DEFAULT_SOUND,normalizeTimes,normalizeSound,planSession,phaseAt,formatTime,cueSchedule,renderWav,renderPreview};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.StillpointEngine=api;

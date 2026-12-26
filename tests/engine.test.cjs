@@ -22,7 +22,8 @@ test('orb grows, holds, contracts and rests',()=>{
 test('bells are at last count (3, 7, 11, 15), never first count of next phase',()=>{
  const plan=box(),s=E.cueSchedule(plan);
  assert.deepEqual(s.filter(x=>x.type==='bell').map(x=>x.at),[3,7,11,15]);
- assert.deepEqual(s.filter(x=>x.type==='tick').map(x=>x.at),[0,1,2,4,5,6,8,9,10,12,13,14]);
+ assert.deepEqual(s.filter(x=>x.type==='tick').map(x=>x.at),[1,2,4,5,6,8,9,10,12,13,14]);
+ assert.deepEqual(s[0],{at:0,type:'start'});
  assert.deepEqual(s.at(-1),{at:16,type:'finish'});
  for(const c of s.filter(x=>x.type==='bell'))assert.equal(E.phaseAt(c.at,plan).count,1);
 });
@@ -32,6 +33,7 @@ test('preparation countdown is included in audio time, not breathing time',()=>{
  assert.equal(E.phaseAt(0,plan).count,3);assert.equal(E.phaseAt(2.5,plan).count,1);
  assert.equal(E.phaseAt(3,plan).key,'inhale');assert.equal(E.phaseAt(3,plan).count,4);
  assert.deepEqual(E.cueSchedule(plan).filter(x=>x.type==='bell').map(x=>x.at),[6,10,14,18]);
+ assert.deepEqual(E.cueSchedule(plan).filter(x=>x.type==='start'),[{at:3,type:'start'}]);
  assert.equal(E.phaseAt(19,plan).done,true);
 });
 test('custom timing and skipped holds',()=>{
@@ -49,13 +51,13 @@ test('distinct tones identify the next phase at the last count, without duplicat
  assert.equal(new Set(E.cueSchedule(p).map(x=>x.at)).size,E.cueSchedule(p).length);
 });
 test('phase tones work even if generic bell is disabled',()=>{
- const p=box({sound:{phaseTones:true,bell:false,tick:false,completion:false}});
+ const p=box({sound:{phaseTones:true,bell:false,tick:false,start:false,completion:false}});
  assert.deepEqual(E.cueSchedule(p).map(x=>x.type),['tone-hold','tone-exhale','tone-rest','bell']);
 });
 test('tick-only, bell-only, silent and zero volume modes',()=>{
- assert.ok(E.cueSchedule(box({sound:{bell:false,phaseTones:false,completion:false}})).every(x=>x.type==='tick'));
- assert.deepEqual(E.cueSchedule(box({sound:{tick:false,completion:false}})).map(x=>x.at),[3,7,11,15]);
- assert.equal(E.cueSchedule(box({sound:{tick:false,bell:false,completion:false}})).length,0);
+ assert.ok(E.cueSchedule(box({sound:{bell:false,phaseTones:false,start:false,completion:false}})).every(x=>x.type==='tick'));
+ assert.deepEqual(E.cueSchedule(box({sound:{tick:false,start:false,completion:false}})).map(x=>x.at),[3,7,11,15]);
+ assert.equal(E.cueSchedule(box({sound:{tick:false,bell:false,start:false,completion:false}})).length,0);
  assert.equal(E.cueSchedule(box({sound:{tickVolume:0,bellVolume:0}})).length,0);
 });
 test('minutes use closest whole cycle and obey max duration; explicit cycle limit',()=>{
@@ -77,7 +79,7 @@ test('WAV has correct PCM header and nonzero samples for session and previews',(
  assert.equal(wav.readUInt32LE(40),wav.length-44);
  assert.equal((wav.length-44)/2,Math.ceil(p.totalSeconds*E.SAMPLE_RATE));
  assert.notEqual(wav.readInt16LE(44+2*100),0);
- for(const k of ['tick','bell','tones','finish'])assert.equal(Buffer.from(E.renderPreview(k,E.DEFAULT_SOUND)).toString('ascii',0,4),'RIFF');
+ for(const k of ['tick','bell','tones','start','finish'])assert.equal(Buffer.from(E.renderPreview(k,E.DEFAULT_SOUND)).toString('ascii',0,4),'RIFF');
 });
 test('all-silent audio contains only zero PCM samples',()=>{
  const p=box({sound:{tick:false,bell:false,phaseTones:false,completion:false}}),buf=Buffer.from(E.renderWav(p));
@@ -86,4 +88,33 @@ test('all-silent audio contains only zero PCM samples',()=>{
 test('validation rejects negative, missing, fractional or excessively long phases',()=>{
  for(const t of [[0,0,4,0],[4,-1,4,0],[4,0,4.5,0],[4,0,4],[4,0,31,0]])assert.throws(()=>E.normalizeTimes(t));
  assert.equal(E.formatTime(299.1),'5:00');assert.equal(E.formatTime(0),'0:00');
+});
+
+test('start chime is optional, sounds once at the first inhale, and never repeats in later cycles',()=>{
+ const plan=box({cycles:3,countdown:true});
+ const cues=E.cueSchedule(plan);
+ assert.deepEqual(cues.filter(x=>x.type==='start'),[{at:3,type:'start'}]);
+ assert.deepEqual(cues.slice(0,4),[{at:0,type:'tick'},{at:1,type:'tick'},{at:2,type:'tick'},{at:3,type:'start'}]);
+ assert.equal(E.cueSchedule(box({countdown:false,sound:{start:false}}))[0].type,'tick');
+ assert.deepEqual(E.cueSchedule(box({sound:{tick:false,bell:false,phaseTones:false,start:true,completion:false}})),[{at:0,type:'start'}]);
+ assert.ok(!E.normalizeSound({tick:false,bell:false,phaseTones:false,completion:false}).start,'previously silent settings remain silent');
+});
+test('brightness rises proportionally with inhale, holds steady, dims with exhale, rests low',()=>{
+ const plan=box({countdown:true});
+ const level=t=>E.phaseAt(t+3,plan).lightLevel;
+ const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' vs '+b);
+ [0,1,2,3].forEach((t,i)=>approx(level(t),.2+.2*i));
+ [4,5,6,7,8].forEach(t=>approx(level(t),1));
+ [8,9,10,11,12].forEach((t,i)=>approx(level(t),1-.2*i));
+ [12,13,14,15,16].forEach(t=>approx(level(t),.2));
+ approx(E.phaseAt(0,plan).lightLevel,.2);
+});
+test('light uses full custom phase duration and does not jump at omitted holds',()=>{
+ const plan=E.planSession({times:[3,0,7,0],unit:'cycles',cycles:2,countdown:false});
+ const b=t=>E.phaseAt(t,plan).lightLevel;
+ assert.ok(Math.abs(b(1.5)-.6)<1e-8);
+ assert.equal(b(3),1);
+ assert.ok(Math.abs(b(6.5)-.6)<1e-8);
+ assert.equal(b(10),.2);
+ assert.equal(b(13),1);
 });

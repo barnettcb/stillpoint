@@ -70,7 +70,7 @@
     const quick=prefs.unit==='cycles'?[4,8,12,20]:[1,3,5,10];
     $('quickDurations').replaceChildren(...quick.filter(n=>n<=max).map(n=>{
       const b=el('button','',n+(prefs.unit==='cycles'?'':'m'));b.type='button';
-      b.setAttribute('aria-pressed',String(n===value));b.setAttribute('aria-label',n+' '+prefs.unit);b.disabled=isActive();
+      b.setAttribute('aria-pressed',String(n===value));b.setAttribute('aria-label',n+' '+(n===1?(prefs.unit==='minutes'?'minute':'cycle'):prefs.unit));b.disabled=isActive();
       b.addEventListener('click',()=>setLength(n));return b;
     }));
     $('chooseExercise').disabled=isActive();
@@ -79,7 +79,7 @@
     text($('visualSummary'),visualNames[prefs.visual]);
     const s=prefs.sound,names=[];
     if(s.tick&&s.tickVolume>0)names.push('Tick');
-    if(s.bellVolume>0){if(s.phaseTones)names.push('Tones');else if(s.bell)names.push('Bell');if(s.completion&&!names.length)names.push('End chime')}
+    if(s.bellVolume>0){if(s.phaseTones)names.push('Tones');else if(s.bell)names.push('Bell');if(!names.length&&(s.start||s.completion))names.push('Session chimes')}
     text($('soundSummary'),names.join(' + ')||'Silent');
     renderPhaseStrip(plan);
     updateDisplay();
@@ -128,15 +128,16 @@
     const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)).join(',');
     guide.dataset.visual=prefs.visual;guide.style.setProperty('--phase-color',color);guide.style.setProperty('--phase-rgb',rgb);
     guide.style.setProperty('--orb-scale',reduceMotion.matches?'.86':String(p.scale??.76));
-    guide.style.setProperty('--glow',String(prefs.brightness/100));
-    guide.style.setProperty('--intensity',String(prefs.brightness/100*(.44+.56*(p.scale??.76))));
+    const glow=prefs.brightness/100*(p.lightLevel??.20);
+    guide.style.setProperty('--glow',String(glow));
+    guide.style.setProperty('--intensity',String(glow));
   }
   function updateDisplay(){
     const plan=(isActive()||state==='complete')&&currentPlan?currentPlan:setupPlan;
     if(!plan)return;
     let elapsed=state==='ready'?0:state==='complete'?plan.totalSeconds:Math.min(plan.totalSeconds,audio.currentTime||0);
     let p=E.phaseAt(elapsed,plan), name=p.title,count=p.count,hint=p.hint,status='Cycle '+p.cycle+' of '+plan.cycles;
-    if(state==='ready'||state==='starting'){p={scale:.76,elapsed:0,index:-1};name='Ready';count=plan.phases[0].duration;hint='Breathe comfortably';status=state==='starting'?'Preparing audio':'Ready to begin';}
+    if(state==='ready'||state==='starting'){p={scale:.76,lightLevel:.20,elapsed:0,index:-1};name='Ready';count=plan.phases[0].duration;hint='Breathe comfortably';status=state==='starting'?'Preparing audio':'Ready to begin';}
     else if(p.preparing){name='Get ready';hint='Settle in';status='Preparation';}
     else if(p.done||state==='complete'){name='Complete';count='✓';hint='Take a moment';status=state==='complete'?'Session complete':'Finishing';}
     else if(state==='paused')status='Paused · '+p.title;
@@ -316,12 +317,12 @@
     const week=data.history.filter(x=>new Date(x.date)>=start), seconds=week.reduce((sum,x)=>sum+x.seconds,0);
     const mins=s=>String(Math.round(s/6)/10),total=data.history.reduce((sum,x)=>sum+x.seconds,0);
     text($('statSessions'),week.length);text($('statMinutes'),mins(seconds));text($('statDays'),new Set(week.map(x=>new Date(x.date).toLocaleDateString())).size);
-    text($('allTime'),data.history.length?'All time · '+data.history.length+' sessions · '+mins(total)+' min':'Complete your first session to begin.');
+    text($('allTime'),data.history.length?'All time · '+data.history.length+' '+(data.history.length===1?'session':'sessions')+' · '+mins(total)+' min':'Complete your first session to begin.');
     $('clearHistory').disabled=data.history.length===0;
     const dateFormat=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     $('historyList').replaceChildren(...(data.history.length?data.history.map(h=>{
       const row=el('article','history-item'),body=el('div','history-desc');
-      body.append(el('strong','',h.name),el('small','',dateFormat.format(new Date(h.date))+(Number.isFinite(h.cycles)?' · '+h.cycles+' cycles':'')));
+      body.append(el('strong','',h.name),el('small','',dateFormat.format(new Date(h.date))+(Number.isFinite(h.cycles)?' · '+h.cycles+' '+(h.cycles===1?'cycle':'cycles'):'')));
       row.append(el('div','history-symbol','◉'),body,el('div','history-duration',E.formatTime(h.seconds)));return row
     }):[el('div','panel empty-state','Your completed sessions will appear here.')]));
   }
@@ -329,7 +330,7 @@
 
   // Appearance and audio settings. During a session the active audio plan is immutable.
   const settingsBindings={showCountdown:'showCountdown',showLabels:'showLabels',prepCountdown:'prep',keepAwake:'keepAwake',haptics:'haptics'};
-  const soundBindings={soundTick:'tick',soundBell:'bell',soundTones:'phaseTones',soundCompletion:'completion'};
+  const soundBindings={soundTick:'tick',soundBell:'bell',soundTones:'phaseTones',soundStart:'start',soundCompletion:'completion'};
   function renderSettings(){
     setTheme();qa('[data-visual]', $('visualOptions')).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.visual===prefs.visual)));
     $('brightness').value=prefs.brightness;text($('brightnessValue'),prefs.brightness+'%');
