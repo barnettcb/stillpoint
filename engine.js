@@ -15,7 +15,7 @@
     { id:'gentle', name:'Gentle breathing', description:'A slightly longer exhale', times:[4,0,6,0] }
   ]);
   const BELL_SAMPLE = typeof module==='object'&&module.exports ? require('./bell-sample.js') : root.StillpointBellSample;
-  const SAMPLE_RATE = 16000, TAIL_SECONDS = 1.6, MAX_SECONDS = 1800, MAX_CYCLES = 50;
+  const SAMPLE_RATE = 16000, TAIL_SECONDS = 3.6, MAX_SECONDS = 1800, MAX_CYCLES = 50;
   const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, start:true, completion:true, tickVolume:60, bellVolume:65 });
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   function normalizeTimes(value) {
@@ -49,7 +49,7 @@
       ? clamp(Math.round(Number(cycles)||1),1,maxCycles)
       : clamp(Math.round(clamp(Number(minutes)||1,1,30)*60/cycleSeconds),1,maxMinuteCycles);
     const breathSeconds = count*cycleSeconds, prepSeconds = countdown?3:0, snd=normalizeSound(sound);
-    const tailSeconds = snd.completion && snd.bellVolume>0 ? TAIL_SECONDS : .1;
+    const tailSeconds = snd.completion && snd.bellVolume>0 ? TAIL_SECONDS : snd.bellVolume>0 && (snd.bell||snd.phaseTones) ? .6 : .1;
     return {times:t,phases,cycleSeconds,cycles:count,maxCycles,breathSeconds,prepSeconds,tailSeconds,totalSeconds:prepSeconds+breathSeconds+tailSeconds,sound:snd,unit};
   }
   function phaseAt(elapsed, plan) {
@@ -95,48 +95,40 @@
     if(s.completion&&s.bellVolume>0) cues.push({at:plan.prepSeconds+plan.breathSeconds,type:'finish'});
     return cues;
   }
-  function cueSamples(seconds, frequencies, gain, decay, rate) {
-    const samples=new Float32Array(Math.round(seconds*rate)), attack=.006;
-    for(let i=0;i<samples.length;i++) {
-      const t=i/rate, env=Math.min(1,t/attack)*Math.exp(-t/decay)*Math.min(1,(seconds-t)/.035);
-      let tone=0;
-      for(const [f,weight] of frequencies) tone+=weight*Math.sin(2*Math.PI*f*t);
-      samples[i]=gain*env*tone;
-    }
-    return samples;
-  }
-  // Decode a single embedded acoustic-style bell sample, not a bank of oscillators.
-  // Pitch and damping variations reuse the same timbre for distinct phase cues.
-  function decodeBell() {
-    const bytes=atob(BELL_SAMPLE.pcmBase64), view=new DataView(new ArrayBuffer(bytes.length));
+  // All cue sounds use actual, public-domain-dedicated instrument recordings.
+  // Resample locally into the same continuous mono PCM session.
+  function decodeSample(base64) {
+    const bytes=atob(base64), view=new DataView(new ArrayBuffer(bytes.length));
     for(let i=0;i<bytes.length;i++)view.setUint8(i,bytes.charCodeAt(i));
     const samples=new Float32Array(bytes.length/2);
     for(let i=0;i<samples.length;i++)samples[i]=view.getInt16(i*2,true)/32768;
     return samples;
   }
-  const bellSource=decodeBell();
-  function sampledBell(seconds,pitch,gain,rate,release) {
-    const out=new Float32Array(Math.round(seconds*rate));
+  const recordings=Object.fromEntries(['tick','deep','bright'].map(name=>[name,decodeSample(BELL_SAMPLE[name])]));
+  function sampledCue(name,seconds,pitch,gain,rate,release) {
+    const source=recordings[name],out=new Float32Array(Math.round(seconds*rate));
     for(let i=0;i<out.length;i++) {
       const t=i/rate, pos=t*BELL_SAMPLE.sampleRate*pitch;
       const j=Math.floor(pos), fraction=pos-j;
-      if(j+1>=bellSource.length)break;
-      const source=bellSource[j]*(1-fraction)+bellSource[j+1]*fraction;
-      // A short, smooth release keeps the next metronome count easy to hear.
+      if(j+1>=source.length)break;
+      const value=source[j]*(1-fraction)+source[j+1]*fraction;
+      // Preserve the strike and gently damp its ring. Short transition tails
+      // are quiet by the next one-second count, while the final bell rings longer.
       const fade=clamp((seconds-t)/release,0,1);
-      out[i]=source*gain*fade*fade;
+      out[i]=value*gain*fade*fade;
     }
     return out;
   }
   function buildSounds(sound,rate) {
-    const tg=.19*sound.tickVolume/60, bg=.28*sound.bellVolume/65;
-    const bell=pitch=>sampledBell(.98,pitch,bg,rate,.40);
+    const tg=.115*sound.tickVolume/60, bg=.22*sound.bellVolume/65;
+    const bell=(name,pitch=1,gain=1)=>sampledCue(name,1.5,pitch,bg*gain,rate,1.24);
     return {
-      tick:cueSamples(.10,[[680,.65],[1040,.25],[1550,.10]],tg,.021,rate),
-      bell:bell(1),
-      start:sampledBell(.98,1.12,bg*.94,rate,.38),
-      'tone-inhale':bell(1.20),'tone-hold':bell(1),'tone-exhale':bell(.85),'tone-rest':bell(.72),
-      finish:sampledBell(1.55,.88,bg*.94,rate,.48)
+      tick:sampledCue('tick',.26,1,tg,rate,.06),
+      bell:bell('deep'),
+      start:sampledCue('bright',1.85,1,bg*.82,rate,1.52),
+      'tone-inhale':bell('bright',1,.83),'tone-hold':bell('bright',.85,.83),
+      'tone-exhale':bell('deep',1.09),'tone-rest':bell('deep',.87),
+      finish:sampledCue('deep',3.5,1,bg,rate,2.9)
     };
   }
   function renderCues(cues,seconds,sound,rate=SAMPLE_RATE) {
@@ -158,8 +150,9 @@
   function renderWav(plan,rate=SAMPLE_RATE) {return renderCues(cueSchedule(plan),plan.totalSeconds,plan.sound,rate);}
   function renderPreview(kind,sound) {
     const s=normalizeSound(sound);
-    if(kind==='tones') return renderCues([{at:0,type:'tone-inhale'},{at:1,type:'tone-hold'},{at:2,type:'tone-exhale'},{at:3,type:'tone-rest'}],4,s);
-    return renderCues([{at:0,type:kind==='tick'?'tick':kind==='start'?'start':kind==='finish'?'finish':'bell'}],kind==='finish'?1.6:1,s);
+    if(kind==='tones') return renderCues([{at:0,type:'tone-inhale'},{at:1.8,type:'tone-hold'},{at:3.6,type:'tone-exhale'},{at:5.4,type:'tone-rest'}],7,s);
+    if(kind==='tick') return renderCues([{at:0,type:'tick'},{at:1,type:'tick'},{at:2,type:'tick'}],2.4,s);
+    return renderCues([{at:0,type:kind==='start'?'start':kind==='finish'?'finish':'bell'}],kind==='finish'?TAIL_SECONDS:kind==='start'?1.9:1.55,s);
   }
   const api={PHASES,PRESETS,SAMPLE_RATE,TAIL_SECONDS,MAX_SECONDS,MAX_CYCLES,DEFAULT_SOUND,normalizeTimes,normalizeSound,planSession,phaseAt,formatTime,cueSchedule,renderWav,renderPreview};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.StillpointEngine=api;

@@ -47,7 +47,7 @@
     $('themeLabel').textContent=prefs.theme[0].toUpperCase()+prefs.theme.slice(1);
     $('themeButton').setAttribute('aria-label','Theme: '+prefs.theme+'. Tap to change.');
     $('themeSelect').value=prefs.theme;
-    document.querySelector('meta[name="theme-color"]').content=dark?'#101d1a':'#f4f5ef';
+    document.querySelector('meta[name="theme-color"]').content=dark?'#101a2d':'#f4f5ef';
   }
   $('themeButton').addEventListener('click',()=>{prefs.theme=themes[(themes.indexOf(prefs.theme)+1)%themes.length];setTheme();save()});
   $('themeSelect').addEventListener('change',()=>{prefs.theme=$('themeSelect').value;setTheme();save()});

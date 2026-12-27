@@ -121,8 +121,10 @@ test('light uses full custom phase duration and does not jump at omitted holds',
 
 test('sample-based bell previews start promptly, decay gently, and do not clip',()=>{
   const sample=require('../bell-sample.js');
-  assert.equal(sample.sampleRate,16000);
-  assert.equal(Buffer.from(sample.pcmBase64,'base64').length,64000);
+  assert.equal(sample.sampleRate,12000);
+  assert.equal(Buffer.from(sample.tick,'base64').length,7200);
+  assert.equal(Buffer.from(sample.deep,'base64').length,98400);
+  assert.equal(Buffer.from(sample.bright,'base64').length,57600);
   for(const kind of ['bell','start','finish']){
     const wav=Buffer.from(E.renderPreview(kind,{...E.DEFAULT_SOUND,bellVolume:100}));
     const pcm=Array.from({length:(wav.length-44)/2},(_,i)=>wav.readInt16LE(44+2*i));
@@ -144,6 +146,33 @@ test('bell onset in session PCM follows the exact cue schedule',()=>{
   const window=(at,len)=>pcm.subarray(44+Math.round(at*E.SAMPLE_RATE)*2,44+Math.round((at+len)*E.SAMPLE_RATE)*2);
   for(const cue of E.cueSchedule(plan)){
     assert.ok(window(cue.at,.02).some(x=>x!==0));
-    assert.ok(window(cue.at-.019,.018).every(x=>x===0),'silent immediately before each isolated cue');
+    // A previous strike may ring quietly into the finish; all earlier isolated cues have silent lead-in.
+    if(cue.type!=='finish')assert.ok(window(cue.at-.019,.018).every(x=>x===0),'silent immediately before each isolated cue');
   }
+});
+
+test('recorded wooden metronome is soft, nonzero and spaced a second apart',()=>{
+  const wav=Buffer.from(E.renderPreview('tick',E.DEFAULT_SOUND));
+  const get=(t,len)=>Array.from({length:Math.round(len*E.SAMPLE_RATE)},(_,i)=>wav.readInt16LE(44+2*(Math.round(t*E.SAMPLE_RATE)+i)));
+  const peak=xs=>xs.reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+  for(let i=0;i<3;i++){
+    const tick=get(i,.25);assert.ok(peak(tick)>400&&peak(tick)<5000);
+    assert.ok(get(i+.27,i===2?.12:.7).every(x=>x===0));
+    assert.ok(peak(get(i,.025))>200);
+  }
+});
+test('completion bowl rings longer without changing breathing duration or cue timing',()=>{
+  const plan=box({countdown:true});
+  assert.equal(plan.breathSeconds,16);
+  assert.equal(plan.tailSeconds,3.6);
+  assert.equal(E.cueSchedule(plan).at(-1).at,19);
+  assert.equal(E.phaseAt(19,plan).done,true);
+  const noFinish=box({sound:{completion:false}});
+  assert.equal(noFinish.tailSeconds,.6);
+  assert.equal(E.cueSchedule(noFinish).at(-1).at,15);
+  // A difficult every-second cue pattern at maximum volume remains unclipped.
+  const quick=E.planSession({times:[1,1,1,1],unit:'cycles',cycles:8,countdown:true,
+    sound:{tickVolume:100,bellVolume:100,phaseTones:true}});
+  const bytes=Buffer.from(E.renderWav(quick));
+  for(let i=44;i<bytes.length;i+=2)assert.ok(Math.abs(bytes.readInt16LE(i))<32767);
 });
