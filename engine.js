@@ -16,7 +16,18 @@
   ]);
   const BELL_SAMPLE = typeof module==='object'&&module.exports ? require('./bell-sample.js') : root.StillpointBellSample;
   const SAMPLE_RATE = 16000, TAIL_SECONDS = 3.6, MAX_SECONDS = 1800, MAX_CYCLES = 50;
-  const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, start:true, completion:true, tickVolume:60, bellVolume:65 });
+  // Reuse exactly the timbres already heard in v0.5 (two recordings, existing phase pitches).
+  const BELL_CHOICES = Object.freeze([
+    {id:'deep',title:'Deep bowl',sample:'deep',pitch:1},
+    {id:'bright',title:'Bright bowl',sample:'bright',pitch:1},
+    {id:'bright-lower',title:'Bright bowl (lower)',sample:'bright',pitch:.85},
+    {id:'deep-higher',title:'Deep bowl (higher)',sample:'deep',pitch:1.09},
+    {id:'deep-lower',title:'Deep bowl (lower)',sample:'deep',pitch:.87}
+  ].map(Object.freeze));
+  const DEFAULT_SOUND = Object.freeze({ tick:true, bell:true, phaseTones:false, start:true, completion:true, tickVolume:60, bellVolume:65,
+    transitionBellSound:'deep', startBellSound:'bright', completionBellSound:'deep' });
+  const BELL_FIELDS = ['transitionBellSound','startBellSound','completionBellSound'];
+  const bellChoice = id => BELL_CHOICES.find(choice=>choice.id===id) || BELL_CHOICES[0];
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   function normalizeTimes(value) {
     if (!Array.isArray(value) || value.length !== 4) throw new TypeError('Four phase durations are required.');
@@ -27,11 +38,13 @@
     });
   }
   function normalizeSound(s = {}) {
+    if(!s||typeof s!=='object')s={};
     const result = {...DEFAULT_SOUND};
     for (const k of ['tick','bell','phaseTones','start','completion']) if (typeof s[k]==='boolean') result[k]=s[k];
     // A previously fully muted v0.2 configuration stays silent after upgrading.
     if(typeof s.start!=='boolean'&&s.tick===false&&s.bell===false&&s.phaseTones!==true&&s.completion===false)result.start=false;
     for (const k of ['tickVolume','bellVolume']) if (Number.isFinite(Number(s[k])) && s[k]!=null) result[k]=clamp(Number(s[k]),0,100);
+    for(const k of BELL_FIELDS) if(BELL_CHOICES.some(choice=>choice.id===s[k]))result[k]=s[k];
     return result;
   }
   function planSession({times,unit='minutes',minutes=5,cycles=10,countdown=true,sound={}}) {
@@ -49,7 +62,7 @@
       ? clamp(Math.round(Number(cycles)||1),1,maxCycles)
       : clamp(Math.round(clamp(Number(minutes)||1,1,30)*60/cycleSeconds),1,maxMinuteCycles);
     const breathSeconds = count*cycleSeconds, prepSeconds = countdown?3:0, snd=normalizeSound(sound);
-    const tailSeconds = snd.completion && snd.bellVolume>0 ? TAIL_SECONDS : snd.bellVolume>0 && (snd.bell||snd.phaseTones) ? .6 : .1;
+    const tailSeconds = snd.completion && snd.bellVolume>0 ? completionTail(snd.completionBellSound) : snd.bellVolume>0 && (snd.bell||snd.phaseTones) ? .6 : .1;
     return {times:t,phases,cycleSeconds,cycles:count,maxCycles,breathSeconds,prepSeconds,tailSeconds,totalSeconds:prepSeconds+breathSeconds+tailSeconds,sound:snd,unit};
   }
   function phaseAt(elapsed, plan) {
@@ -105,8 +118,18 @@
     return samples;
   }
   const recordings=Object.fromEntries(['tick','deep','bright'].map(name=>[name,decodeSample(BELL_SAMPLE[name])]));
+  const availableSeconds = (name,pitch) => (recordings[name].length-1)/(BELL_SAMPLE.sampleRate*pitch);
+  // The brighter recorded bowl is shorter than the deep bowl. Finish its natural tail
+  // without padding the session with silence or stretching/repeating any source.
+  function completionTail(id) {
+    const {sample,pitch}=bellChoice(id);
+    return Math.min(TAIL_SECONDS,Math.ceil((Math.min(3.5,availableSeconds(sample,pitch))+.1)*10)/10);
+  }
   function sampledCue(name,seconds,pitch,gain,rate,release) {
-    const source=recordings[name],out=new Float32Array(Math.round(seconds*rate));
+    const source=recordings[name],available=availableSeconds(name,pitch);
+    // Adapt only when a chosen recording is shorter than the cue's normal envelope.
+    if(available<seconds){release*=available/seconds;seconds=available;}
+    const out=new Float32Array(Math.round(seconds*rate));
     for(let i=0;i<out.length;i++) {
       const t=i/rate, pos=t*BELL_SAMPLE.sampleRate*pitch;
       const j=Math.floor(pos), fraction=pos-j;
@@ -122,13 +145,14 @@
   function buildSounds(sound,rate) {
     const tg=.115*sound.tickVolume/60, bg=.22*sound.bellVolume/65;
     const bell=(name,pitch=1,gain=1)=>sampledCue(name,1.5,pitch,bg*gain,rate,1.24);
+    const transition=bellChoice(sound.transitionBellSound),starter=bellChoice(sound.startBellSound),finisher=bellChoice(sound.completionBellSound);
     return {
       tick:sampledCue('tick',.26,1,tg,rate,.06),
-      bell:bell('deep'),
-      start:sampledCue('bright',1.85,1,bg*.82,rate,1.52),
+      bell:bell(transition.sample,transition.pitch,transition.sample==='bright'?.83:1),
+      start:sampledCue(starter.sample,1.85,starter.pitch,bg*(starter.sample==='bright'?.82:1),rate,1.52),
       'tone-inhale':bell('bright',1,.83),'tone-hold':bell('bright',.85,.83),
       'tone-exhale':bell('deep',1.09),'tone-rest':bell('deep',.87),
-      finish:sampledCue('deep',3.5,1,bg,rate,2.9)
+      finish:sampledCue(finisher.sample,3.5,finisher.pitch,bg*(finisher.sample==='bright'?.83:1),rate,2.9)
     };
   }
   function renderCues(cues,seconds,sound,rate=SAMPLE_RATE) {
@@ -152,8 +176,8 @@
     const s=normalizeSound(sound);
     if(kind==='tones') return renderCues([{at:0,type:'tone-inhale'},{at:1.8,type:'tone-hold'},{at:3.6,type:'tone-exhale'},{at:5.4,type:'tone-rest'}],7,s);
     if(kind==='tick') return renderCues([{at:0,type:'tick'},{at:1,type:'tick'},{at:2,type:'tick'}],2.4,s);
-    return renderCues([{at:0,type:kind==='start'?'start':kind==='finish'?'finish':'bell'}],kind==='finish'?TAIL_SECONDS:kind==='start'?1.9:1.55,s);
+    return renderCues([{at:0,type:kind==='start'?'start':kind==='finish'?'finish':'bell'}],kind==='finish'?completionTail(s.completionBellSound):kind==='start'?1.9:1.55,s);
   }
-  const api={PHASES,PRESETS,SAMPLE_RATE,TAIL_SECONDS,MAX_SECONDS,MAX_CYCLES,DEFAULT_SOUND,normalizeTimes,normalizeSound,planSession,phaseAt,formatTime,cueSchedule,renderWav,renderPreview};
+  const api={PHASES,PRESETS,SAMPLE_RATE,TAIL_SECONDS,MAX_SECONDS,MAX_CYCLES,BELL_CHOICES,DEFAULT_SOUND,normalizeTimes,normalizeSound,planSession,phaseAt,formatTime,cueSchedule,renderWav,renderPreview};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.StillpointEngine=api;
 })(typeof window==='undefined'?this:window);

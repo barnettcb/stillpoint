@@ -331,12 +331,20 @@
   // Appearance and audio settings. During a session the active audio plan is immutable.
   const settingsBindings={showCountdown:'showCountdown',showLabels:'showLabels',prepCountdown:'prep',keepAwake:'keepAwake',haptics:'haptics'};
   const soundBindings={soundTick:'tick',soundBell:'bell',soundTones:'phaseTones',soundStart:'start',soundCompletion:'completion'};
+  const bellChoiceBindings={transitionBellChoice:'transitionBellSound',startBellChoice:'startBellSound',completionBellChoice:'completionBellSound'};
+  // Build all three lists from the engine's shared catalog to keep choices identical.
+  Object.keys(bellChoiceBindings).forEach(id=>{
+    $(id).replaceChildren(...E.BELL_CHOICES.map(choice=>{
+      const option=el('option','',choice.title);option.value=choice.id;return option;
+    }));
+  });
   function renderSettings(){
     setTheme();qa('[data-visual]', $('visualOptions')).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.visual===prefs.visual)));
     $('brightness').value=prefs.brightness;text($('brightnessValue'),prefs.brightness+'%');
     $('colorInhale').value=prefs.colors.inhale;$('colorHold').value=prefs.colors.hold;$('colorExhale').value=prefs.colors.exhale;
     Object.entries(settingsBindings).forEach(([id,key])=>$(id).checked=!!prefs[key]);
     Object.entries(soundBindings).forEach(([id,key])=>$(id).checked=!!prefs.sound[key]);
+    Object.entries(bellChoiceBindings).forEach(([id,key])=>$(id).value=prefs.sound[key]);
     for(const key of ['tickVolume','bellVolume']){$(key).value=prefs.sound[key];text($(key+'Value'),prefs.sound[key]+'%')}
     const supportsVibration=typeof navigator.vibrate==='function',supportsWake='wakeLock'in navigator;
     $('haptics').disabled=!supportsVibration;$('keepAwake').disabled=!supportsWake;
@@ -351,13 +359,16 @@
   $('resetColors').onclick=()=>{prefs.colors={...COLORS};save();renderSettings();updateDisplay()};
   Object.entries(settingsBindings).forEach(([id,key])=>$(id).addEventListener('change',()=>{prefs[key]=$(id).checked;save();if(key==='keepAwake')maintainWakeLock();renderSetup();updateDisplay()}));
   Object.entries(soundBindings).forEach(([id,key])=>$(id).addEventListener('change',()=>{prefs.sound[key]=$(id).checked;save();renderSetup()}));
+  Object.entries(bellChoiceBindings).forEach(([id,key])=>$(id).addEventListener('change',()=>{
+    stopPreview();prefs.sound=E.normalizeSound({...prefs.sound,[key]:$(id).value});$(id).value=prefs.sound[key];save();renderSetup();
+  }));
   for(const key of ['tickVolume','bellVolume'])$(key).addEventListener('input',()=>{prefs.sound[key]=Number($(key).value);text($(key+'Value'),prefs.sound[key]+'%');save();renderSetup()});
   qa('[data-preview]').forEach(b=>b.addEventListener('click',async()=>{
     if(isActive())return;
-    stopPreview();const kind=b.dataset.preview;
+    stopPreview();text($('soundPreviewStatus'),'');const kind=b.dataset.preview;
     try{
       const bytes=E.renderPreview(kind,prefs.sound);previewUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));previewAudio.src=previewUrl;text(b,'Playing…');await previewAudio.play();
-    }catch(_){stopPreview();text($('soundNotice'),'Could not preview audio. Check your sound settings.')}
+    }catch(_){stopPreview();text($('soundPreviewStatus'),'Could not preview audio. Check your sound settings.')}
   }));
   previewAudio.addEventListener('ended',stopPreview);
   renderSetup();renderSettings();renderExercises();renderHistory();updateButtons();

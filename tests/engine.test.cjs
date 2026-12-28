@@ -176,3 +176,82 @@ test('completion bowl rings longer without changing breathing duration or cue ti
   const bytes=Buffer.from(E.renderWav(quick));
   for(let i=44;i<bytes.length;i+=2)assert.ok(Math.abs(bytes.readInt16LE(i))<32767);
 });
+
+test('legacy saved sound settings keep their existing cue choices and invalid choices fall back',()=>{
+  const legacy=E.normalizeSound({tick:false,bellVolume:40,start:false});
+  assert.deepEqual([legacy.transitionBellSound,legacy.startBellSound,legacy.completionBellSound],['deep','bright','deep']);
+  assert.equal(legacy.tick,false);assert.equal(legacy.start,false);assert.equal(legacy.bellVolume,40);
+  const stored=E.normalizeSound({transitionBellSound:'bright-lower',startBellSound:'deep-higher',completionBellSound:'deep-lower'});
+  assert.deepEqual(E.normalizeSound(JSON.parse(JSON.stringify(stored))),stored);
+  const invalid=E.normalizeSound({transitionBellSound:'x',startBellSound:null,completionBellSound:'__proto__'});
+  assert.deepEqual([invalid.transitionBellSound,invalid.startBellSound,invalid.completionBellSound],['deep','bright','deep']);
+  assert.deepEqual(E.normalizeSound(null),E.DEFAULT_SOUND);
+});
+
+test('the five existing timbres are independently selectable and change only their own previews',()=>{
+  const keys={bell:'transitionBellSound',start:'startBellSound',finish:'completionBellSound'};
+  assert.deepEqual(E.BELL_CHOICES.map(c=>c.id),['deep','bright','bright-lower','deep-higher','deep-lower']);
+  const baseline=Object.fromEntries(['bell','start','finish','tick','tones'].map(k=>[k,Buffer.from(E.renderPreview(k,E.DEFAULT_SOUND))]));
+  const hash=require('node:crypto').createHash;
+  for(const [kind,field] of Object.entries(keys)){
+    const variants=new Set();
+    for(const {id} of E.BELL_CHOICES){
+      const sound=E.normalizeSound({...E.DEFAULT_SOUND,[field]:id});
+      variants.add(hash('sha256').update(Buffer.from(E.renderPreview(kind,sound))).digest('hex'));
+      for(const other of Object.keys(baseline).filter(k=>k!==kind)){
+        assert.deepEqual(Buffer.from(E.renderPreview(other,sound)),baseline[other]);
+      }
+    }
+    assert.equal(variants.size,5);
+  }
+});
+
+test('all selectable bell previews have prompt strikes, headroom and a quiet tail',()=>{
+  for(const {id} of E.BELL_CHOICES)for(const [kind,field] of Object.entries({bell:'transitionBellSound',start:'startBellSound',finish:'completionBellSound'})){
+    const sound={...E.DEFAULT_SOUND,[field]:id,bellVolume:100};
+    const bu=Buffer.from(E.renderPreview(kind,sound));
+    const pcm=Array.from({length:(bu.length-44)/2},(_,i)=>bu.readInt16LE(44+i*2));
+    const peak=xs=>xs.reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+    assert.ok(peak(pcm.slice(0,320))>200,kind+' '+id);
+    assert.ok(peak(pcm)>2000&&peak(pcm)<32767,kind+' '+id);
+    assert.ok(peak(pcm.slice(-800))<50,kind+' '+id);
+    assert.equal(pcm.at(-1),0);
+    assert.ok(Buffer.from(E.renderPreview(kind,{...sound,bellVolume:0})).subarray(44).every(x=>x===0));
+  }
+});
+
+test('custom cue selections appear in actual session PCM without changing the cue schedule',()=>{
+  const sound={tick:false,transitionBellSound:'bright-lower',startBellSound:'deep-higher',completionBellSound:'bright'};
+  const plan=box({countdown:true,sound});
+  const defaultPlan=box({countdown:true,sound:{tick:false}});
+  assert.deepEqual(E.cueSchedule(plan),E.cueSchedule(defaultPlan));
+  assert.equal(plan.breathSeconds,defaultPlan.breathSeconds);
+  assert.equal(plan.tailSeconds,2.5);
+  const wav=Buffer.from(E.renderWav(plan));
+  const at=(t,bytes)=>wav.subarray(44+Math.round(t*E.SAMPLE_RATE)*2,44+Math.round(t*E.SAMPLE_RATE)*2+bytes);
+  for(const [kind,t] of [['start',3],['bell',6],['bell',10]]){
+    const preview=Buffer.from(E.renderPreview(kind,plan.sound)).subarray(44);
+    assert.deepEqual(at(t,preview.length),preview,kind);
+  }
+  // With no overlapping transition bell, the completion preview and session samples are identical.
+  const finishOnly=box({countdown:true,sound:{...sound,bell:false,start:false}});
+  const end=finishOnly.prepSeconds+finishOnly.breathSeconds;
+  const endPCM=Buffer.from(E.renderWav(finishOnly)).subarray(44+Math.round(end*E.SAMPLE_RATE)*2);
+  assert.deepEqual(endPCM,Buffer.from(E.renderPreview('finish',finishOnly.sound)).subarray(44));
+  // Distinct tones keep their original precedence.
+  const tones=box({sound:{...sound,phaseTones:true}});
+  assert.deepEqual(E.cueSchedule(tones).filter(x=>x.type.startsWith('tone-')).map(x=>x.type),['tone-hold','tone-exhale','tone-rest']);
+});
+
+test('the v0.5 default audio is byte-for-byte unchanged',()=>{
+  const hash=bytes=>require('node:crypto').createHash('sha256').update(Buffer.from(bytes)).digest('hex');
+  const previewHashes={
+    tick:'1f6586d0c8c41b7caddde79363bf4d79c6607441b7a4444714f14c4cbe77e0f0',
+    bell:'c5243e9b43579d14992a7148bb2a8bc3b55a009f86c0e0aa0037073ed19d9fb3',
+    tones:'b20f892a75e90dd8cc986d1a3209e44868059e8254efc8a3d379da0873c9fb91',
+    start:'731ec26d2947d0854c9714ea01bd9dc57ec99c6dc18fab65ecbdeab609e4f2cc',
+    finish:'b94f4e3edb72a337b5be8bf49fd9adbe609f4c69d26111b7b28195a3eb2fb041'
+  };
+  for(const [kind,expected] of Object.entries(previewHashes)) assert.equal(hash(E.renderPreview(kind,E.DEFAULT_SOUND)),expected);
+  assert.equal(hash(E.renderWav(box({countdown:true}))),'6796f93574a6595dba8289dc4f11e86a52a49a55570eed591de33414d52025ee');
+});
