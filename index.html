@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#101a2d"><meta name="description" content="Stillpoint — a gentle, personal breathing companion.">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Stillpoint">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="./manifest.webmanifest?v=6"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=6">
-  <title>Stillpoint</title><script defer src="./bell-sample.js?v=6"></script><script defer src="./engine.js?v=6"></script><script defer src="./app.js?v=6"></script>
+  <link rel="manifest" href="./manifest.webmanifest?v=6.1"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=6.1">
+  <title>Stillpoint</title><script defer src="./bell-sample.js?v=6.1"></script><script defer src="./engine.js?v=6.1"></script><script defer src="./app.js?v=6.1"></script>
 </head>
 <body>
   <main class="shell">
@@ -116,7 +116,27 @@
         <label class="toggle-row"><span><strong>Keep screen awake</strong><small id="wakeNote">For use with the visual guide</small></span><input id="keepAwake" type="checkbox" role="switch"></label>
         <label class="toggle-row"><span><strong>Vibration cues</strong><small id="hapticNote">A gentle pulse on the final count, when supported</small></span><input id="haptics" type="checkbox" role="switch"></label>
       </section>
-      <details class="panel help-panel"><summary>Installation &amp; playback</summary><p>Open Stillpoint in Safari and choose Share → Add to Home Screen. An audio track is created locally for each session so sound cues stay in time even if the screen locks. Screen wake lock, vibration, and offline availability depend on your browser.</p><p>All settings, custom exercises and history are stored on this device. No account, server or analytics are required. Browser data removal can erase them.</p></details>
+      <details class="panel help-panel">
+        <summary>Installation &amp; playback</summary>
+        <h3>iPhone (Safari)</h3>
+        <ol>
+          <li>Open Stillpoint in Safari.</li>
+          <li>Use the Share button (or the Page Menu, then Share).</li>
+          <li>Choose <strong>Add to Home Screen</strong>.</li>
+          <li>Enable <strong>Open as Web App</strong> if offered, then tap Add.</li>
+        </ol>
+        <h3>Android (Chrome)</h3>
+        <ol>
+          <li>Open Stillpoint in Google Chrome.</li>
+          <li>Tap the three-dot menu (⋮).</li>
+          <li>Choose <strong>Install app</strong> or <strong>Install and create shortcut</strong>, then Install. On some versions, choose Add to Home screen.</li>
+          <li>Follow the prompts to add Stillpoint to your Home screen.</li>
+        </ol>
+        <p>Open Stillpoint from its Home screen icon. No app store or account is required.</p>
+        <h3>Playback &amp; offline use</h3>
+        <p>Stillpoint creates each session's audio on your device to keep cues in sync. Locked-screen playback has been tested on iPhone; please test it on your Android device. Screen wake lock, vibration, and offline availability depend on the device and browser.</p>
+        <p>All settings, custom exercises and history are stored on this device. Browser data removal can erase them.</p>
+      </details>
     </section>
     <nav class="bottom-nav" aria-label="Main navigation">
       <button type="button" data-tab="breathe" aria-current="page"><span aria-hidden="true">◉</span>Breathe</button>

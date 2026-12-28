@@ -190,6 +190,9 @@ input[type=color]::-webkit-color-swatch{border:1px solid var(--border);border-ra
 .preview-button{align-self:flex-start;min-height:31px;padding:6px 9px;background:var(--panel-soft);border:1px solid var(--border);border-radius:8px;color:var(--accent);font-size:11px;font-weight:650}
 .help-panel{margin:12px 0;font-size:13px;color:var(--muted);line-height:1.55}
 .help-panel summary{cursor:pointer;font-weight:640;color:var(--accent)}
+.help-panel h3{margin:16px 0 6px;color:var(--fg);font-size:13px;font-weight:680}
+.help-panel ol{margin:6px 0 12px;padding-inline-start:20px}
+.help-panel li+li{margin-top:4px}
 .help-panel p:last-child{margin-bottom:0}
 dialog{width:min(calc(100% - 26px),430px);max-height:calc(100dvh - 36px);overflow:auto;background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:22px;box-shadow:0 20px 80px #0007;padding:19px;margin:auto}
 dialog::backdrop{background:#090f20b8;backdrop-filter:blur(6px)}

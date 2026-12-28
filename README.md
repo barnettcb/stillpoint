@@ -2,7 +2,7 @@
 
 An iPhone-first, installable breathing companion, hosted at [Stillpoint](https://barnettcb.github.io/stillpoint/). No login, subscriptions, backend, or analytics required.
 
-## Version 0.6 — independently selectable bell sounds
+## Version 0.6.1 — iPhone and Android installation help
 
 - **Exercises:** box, 4-7-8, balanced and gentle breathing; name, create, edit, duplicate, delete and favorite custom exercises. Inhale/exhale 1–30 seconds; holds/rest 0–30 seconds.
 - **Sessions:** choose a target of 1–30 minutes or an exact number of cycles. Time-based sessions use the closest complete breathing cycle, so the actual scheduled duration is shown before starting. The session is limited to 30 minutes, excluding preparation and the end chime. A cycle-count session supports up to 50 cycles within that limit.
@@ -14,13 +14,16 @@ An iPhone-first, installable breathing companion, hosted at [Stillpoint](https:/
 
 ## Audio and locked-screen behavior
 
-Stillpoint generates a complete mono PCM WAV for each session locally, then plays it through a standard HTML audio element. The visual guide uses the element's actual playback position, not an independent countdown. The owner verified uninterrupted locked-screen playback on an iPhone with v0.1 through v0.5. Version 0.6 uses the same approach and should be tested again on the actual device, including custom timings and combinations of sounds.
+Stillpoint generates a complete mono PCM WAV for each session locally, then plays it through a standard HTML audio element. The visual guide uses the element's actual playback position, not an independent countdown. The owner verified uninterrupted locked-screen playback on an iPhone with v0.1 through v0.6. Version 0.6.1 updates installation help only. Android locked-screen playback has not yet been tested on an actual Android phone.
 
 Vibration is only offered if the browser exposes the Vibration API. Haptic cues are best-effort while visible; they are not promised under a screen lock. Screen wake lock is also browser-dependent.
 
-## Install or update on iPhone
+## Install or update on iPhone and Android
 
-Open the published URL in Safari and use Share → Add to Home Screen (Open as Web App if offered). Existing installations should receive the update online. If the old screen remains, close the app and reopen while connected; then open/reload the URL in Safari. The v0.6 service worker includes the embedded acoustic samples and uses versioned assets to avoid stale JavaScript. Do not clear site data unless necessary: it can erase locally saved preferences, custom exercises and history.
+- **iPhone (Safari):** Open the published URL, use Share (via the Page Menu if needed), select Add to Home Screen, enable Open as Web App if offered, and tap Add. [Apple instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27).
+- **Android (Chrome):** Open the published URL, tap the three-dot menu, select Install app or Install and create shortcut → Install (Add to Home screen on some versions), and follow the prompts. [Google instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en).
+
+Both instructions appear in Settings → Installation & playback. No app store is required. Existing installations should receive updates online. If the old screen remains, close and reopen while connected, then open/reload the URL in Safari or Chrome. The v0.6.1 service worker caches all local assets and uses versioned URLs to prevent stale files. Do not clear site data unless necessary: it can erase locally saved preferences, custom exercises and history.
 
 ## Running locally
 
